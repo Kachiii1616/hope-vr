@@ -121,8 +121,11 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 #chips-prev { left: 84px; } /* 左はしの「MAP」見出しに かさならない ように */
 #chips-next { right: 6px; }
 /* 帯の 左はしの「MAP」見出し（VR の メニュー板の MAP タブと 同じ 呼び名）。帯の 外に 置いて、帯は その 右から はじめる */
-.chip-head { position: fixed; z-index: 3; left: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 17px); pointer-events: none; font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: .08em;
-  background: var(--ink); color: var(--paper); border-radius: 999px; padding: 6px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.chip-head { position: fixed; z-index: 3; left: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); font-family: var(--font-display); font-weight: 700; font-size: 14px; letter-spacing: .08em; line-height: 1.1;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 52px; box-sizing: border-box;
+  background: var(--ink); color: var(--paper); border: 0; border-radius: 14px; padding: 5px 8px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.chip-head small { font-family: var(--font-body); font-size: 11px; font-weight: 700; letter-spacing: 0; opacity: .85; } /* おすと 作業一覧（仕事で さがす） */
+.chip-head:hover { border: 0; background: var(--accent); color: var(--accent-ink); }
 .chip { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; border-radius: 999px; padding: 6px 14px 6px 8px; font-weight: 700; }
 .chip i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 .chip span { font-weight: 400; font-size: 12px; color: var(--ink-soft); }
@@ -198,6 +201,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .joblist-head h2 { margin: 0; flex: 1 1 auto; }
 .joblist-head [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .st-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.st-foot { position: sticky; bottom: -20px; margin: 16px -22px -20px; padding: 12px 22px 16px; background: var(--paper); border-top: 1px solid var(--line); } /* 保存・とじるは いつも 下に 見える */
 .st-tabs [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .joblist-body { flex: 1 1 auto; overflow: auto; margin-top: 10px; }
 .joblist-body h3 { font-size: 15px; margin: 14px 0 6px; color: var(--ink-soft); }
@@ -269,12 +273,12 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
   <button id="btn-vr" type="button" class="primary" hidden>VR で入る</button>
   <div class="menu-wrap">
     <button id="btn-menu" type="button" aria-expanded="false" aria-controls="menu-panel"><span aria-hidden="true">☰</span>メニュー</button>
+    <!-- メニュー＝いま 何を するか。行き先（お店・作業一覧）は 下の MAP、きろく・スプレッドシートは 設定の「職員用」 -->
     <div class="menu-panel" id="menu-panel" hidden>
-      <button id="btn-jobs" type="button" class="primary">作業一覧</button>
       <button id="btn-home" type="button" hidden>家</button>
+      <button id="btn-move" type="button">引っ越し</button>
       <button id="btn-walk" type="button">島を歩く</button>
       <button id="btn-season" type="button">季節：夏</button>
-      <button id="btn-log" type="button">きろく</button>
       <button id="btn-install" type="button" hidden>ホーム画面に 追加</button>
       <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
     </div>
@@ -295,7 +299,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
   <textarea id="log-json" readonly aria-label="記録の JSON" hidden></textarea>
 </aside>
 
-<div class="chip-head" aria-hidden="true">MAP</div>
+<button type="button" class="chip-head" id="btn-jobs" aria-label="MAP：作業一覧を ひらく（仕事で さがす）">MAP<small>一覧</small></button>
 <nav class="hud bottom" id="chips" aria-label="MAP：職業をえらぶ"></nav>
 <div class="minimap" id="minimap">
   <div class="minimap-bar"><button type="button" class="minimap-head" id="minimap-toggle" aria-expanded="true">島の 地図 <span aria-hidden="true">−</span></button><button type="button" class="minimap-size" id="minimap-size">大きく</button></div>
@@ -13015,32 +13019,34 @@ function openLookMaker(done) {
   });
 }
 // 設定（タブ：設定／スプレッドシート。最後に ひらいた タブを 覚える）
-let settingsTab = 'main';
+let settingsTab = 'me'; // 設定の タブ：じぶん・音・VR・職員用
+const ST_TABS = [['me', 'じぶん'], ['sound', '音'], ['vr', 'VR'], ['staff', '職員用']];
 function openSettings() {
   if (!profile) { openOpening(); return; }
   modal.dataset.closable = '1';
+  if (!ST_TABS.some(([k]) => k === settingsTab)) settingsTab = 'me';
+  const pane = (k, html) => '<div data-st-pane="' + k + '"' + (settingsTab === k ? '' : ' hidden') + '>' + html + '</div>';
   openModal('<h2>設定</h2>' +
-    '<div class="st-tabs" role="tablist"><button type="button" data-st-tab="main" aria-pressed="' + (settingsTab !== 'cloud') + '">設定</button><button type="button" data-st-tab="cloud" aria-pressed="' + (settingsTab === 'cloud') + '">スプレッドシート</button></div>' +
-    '<div data-st-pane="main"' + (settingsTab === 'cloud' ? ' hidden' : '') + '>' +
-    '<label class="field" for="st-name">名前</label><input type="text" id="st-name" maxlength="12" value="' + esc(profile.name) + '" autocomplete="off">' +
-    '<div class="field">性別</div>' + radio('st-g', GENDER, profile.gender) +
-    '<div class="field">自分の 姿</div><div class="row" style="margin-top:0"><button type="button" id="st-look">キャラメイク</button></div>' +
-    '<div class="field">あそびかた</div>' + radio('st-m', MODE_HTML, profile.mode) +
-    '<div class="field">効果音（物に さわった ときの 音）</div>' + radio('st-sfx', { on: '鳴らす', off: '鳴らさない' }, sfxOn ? 'on' : 'off') +
-    '<div class="field">BGM（場所に 合わせた 曲）</div>' + radio('st-bgm', { on: '流す', off: '流さない' }, bgmOn ? 'on' : 'off') +
-    '<div class="field">VR 酔い対策</div>' + radio('st-comfort', VR_COMFORT, vrComfort) +
-    '<div class="field">VR の 目の 高さ</div>' + radio('st-eye', { auto: '自動（すわって いたら 立った 高さに）', stand: '保存を おした ときの 高さを 立った 高さに する', real: '自分の 身長の まま', desk: 'すわって 机で 使う（お店の 作業台を 本物の 机の 高さに あわせる）' }, vrEye.mode) +
-    '<div class="row" style="margin-top:4px"><button type="button" id="st-desk">机の 高さを はかる</button><span style="align-self:center">' + (vrEye.desk ? 'いま ' + Math.round(vrEye.desk * 100) + ' cm' : 'まだ はかって いません') + '</span></div>' +
-    '<p>あそびかたを かえても、いままでの バッジ・お金・家具は のこります。</p>' +
-    '<div class="row"><button type="button" class="primary" id="st-save">保存</button><button type="button" id="st-move">引っ越し</button><button type="button" id="st-close">とじる</button></div>' +
-    '<div class="row"><button type="button" id="st-reset">最初から やりなおす</button></div>' +
-    '</div><div data-st-pane="cloud"' + (settingsTab === 'cloud' ? '' : ' hidden') + '>' +
-    '<div class="field">スプレッドシートに 保存（デモ）</div><p>gas/Code.gs の ウェブアプリの URL と、利用者ID（本名ではなく 番号など）を 入れると、ほかの 端末でも つづきから あそべます。</p>' +
-    '<input type="text" id="st-url" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(cloud.url) + '" autocomplete="off">' +
-    '<input type="text" id="st-id" placeholder="利用者ID（例：A001）" maxlength="32" value="' + esc(cloud.id) + '" autocomplete="off" style="margin-top:6px">' +
-    '<div class="row"><button type="button" id="st-cloud">つないで 保存</button><button type="button" id="st-pull">スプレッドシートから 読みこむ</button></div>' +
-    '<p id="st-cloud-status">' + esc(cloudStatus || (cloudOn() ? 'つながる 設定に なっています' : 'まだ つないで いません（このブラウザだけに 保存）')) + '</p>' +
-    '<div class="row"><button type="button" id="st-close2">とじる</button></div></div>',
+    '<div class="st-tabs" role="tablist">' + ST_TABS.map(([k, t]) => '<button type="button" data-st-tab="' + k + '" aria-pressed="' + (settingsTab === k) + '">' + t + '</button>').join('') + '</div>' +
+    pane('me', '<label class="field" for="st-name">名前</label><input type="text" id="st-name" maxlength="12" value="' + esc(profile.name) + '" autocomplete="off">' +
+      '<div class="field">性別</div>' + radio('st-g', GENDER, profile.gender) +
+      '<div class="field">自分の 姿</div><div class="row" style="margin-top:0"><button type="button" id="st-look">キャラメイク</button></div>' +
+      '<div class="field">あそびかた</div>' + radio('st-m', MODE_HTML, profile.mode) +
+      '<p>あそびかたを かえても、いままでの バッジ・お金・家具は のこります。</p>') +
+    pane('sound', '<div class="field">効果音（物に さわった ときの 音）</div>' + radio('st-sfx', { on: '鳴らす', off: '鳴らさない' }, sfxOn ? 'on' : 'off') +
+      '<div class="field">BGM（場所に 合わせた 曲）</div>' + radio('st-bgm', { on: '流す', off: '流さない' }, bgmOn ? 'on' : 'off')) +
+    pane('vr', '<div class="field">VR 酔い対策</div>' + radio('st-comfort', VR_COMFORT, vrComfort) +
+      '<div class="field">VR の 目の 高さ</div>' + radio('st-eye', { auto: '自動（すわって いたら 立った 高さに）', stand: '保存を おした ときの 高さを 立った 高さに する', real: '自分の 身長の まま', desk: 'すわって 机で 使う（お店の 作業台を 本物の 机の 高さに あわせる）' }, vrEye.mode) +
+      '<div class="row" style="margin-top:4px"><button type="button" id="st-desk">机の 高さを はかる</button><span style="align-self:center">' + (vrEye.desk ? 'いま ' + Math.round(vrEye.desk * 100) + ' cm' : 'まだ はかって いません') + '</span></div>') +
+    pane('staff', '<p>職員さん 向けの ところです。</p>' +
+      '<div class="field">体験の きろく</div><p>hope-work の「② 作業体験」と 同じ 項目の きろくを 見る・JSON で 写す。</p><div class="row" style="margin-top:0"><button type="button" id="st-log">きろくを ひらく</button></div>' +
+      '<div class="field">スプレッドシートに 保存（デモ）</div><p>gas/Code.gs の ウェブアプリの URL と、利用者ID（本名ではなく 番号など）を 入れると、ほかの 端末でも つづきから あそべます。</p>' +
+      '<input type="text" id="st-url" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(cloud.url) + '" autocomplete="off">' +
+      '<input type="text" id="st-id" placeholder="利用者ID（例：A001）" maxlength="32" value="' + esc(cloud.id) + '" autocomplete="off" style="margin-top:6px">' +
+      '<div class="row"><button type="button" id="st-cloud">つないで 保存</button><button type="button" id="st-pull">スプレッドシートから 読みこむ</button></div>' +
+      '<p id="st-cloud-status">' + esc(cloudStatus || (cloudOn() ? 'つながる 設定に なっています' : 'まだ つないで いません（このブラウザだけに 保存）')) + '</p>' +
+      '<div class="field">最初から やりなおす</div><p>名前・バッジ・お金・家を 消して オープニングから。</p><div class="row" style="margin-top:0"><button type="button" id="st-reset">最初から やりなおす</button></div>') +
+    '<div class="row st-foot"><button type="button" class="primary" id="st-save">保存</button><button type="button" id="st-close">とじる</button></div>',
   (card) => {
     card.querySelectorAll('[data-st-tab]').forEach((b) => { b.onclick = () => {
       settingsTab = b.dataset.stTab;
@@ -13053,12 +13059,12 @@ function openSettings() {
       saveProfile(); buildHome(); renderWallet(); closeModal(); renderHud(); toast('保存しました');
     };
     $('st-desk').onclick = () => { setVrEye('desk'); closeModal(); renderHud(); if (vrEye.desk) vrDeskStart(); };
-    $('st-move').onclick = () => openAreaPicker(false);
+    $('st-log').onclick = () => { closeModal(); toggleLog(true); };
     $('st-look').onclick = () => openLookMaker();
     const setCloud = () => { cloud.url = $('st-url').value.trim(); cloud.id = $('st-id').value.trim(); saveCloudCfg(); };
     $('st-cloud').onclick = () => { setCloud(); if (!cloudOn()) { $('st-cloud-status').textContent = 'URL と 利用者IDを 入れて ください'; return; } $('st-cloud-status').textContent = '保存中…'; cloudPost({ action: 'saveProfile', profile }).then(() => { $('st-cloud-status').textContent = cloudStatus; }); };
     $('st-pull').onclick = () => { setCloud(); $('st-cloud-status').textContent = '読みこみ中…'; cloudLoad(cloud.id).then((j) => { if (j && j.profile) { profile.updatedAt = ''; adoptCloudProfile(j.profile); renderHud(); $('st-cloud-status').textContent = '読みこみました（' + esc(profile.name) + 'さん）'; } else $('st-cloud-status').textContent = j ? 'この IDの 記録は ありません' : 'つながりません'; }); };
-    $('st-close').onclick = closeModal; $('st-close2').onclick = closeModal;
+    $('st-close').onclick = closeModal;
     $('st-reset').onclick = () => {
       const b = $('st-reset');
       if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'もう一度 押すと 名前・バッジ・お金・家が 消えます'; return; }
@@ -13152,7 +13158,7 @@ function renderLog() {
     logEntries.map((e) => '<tr><td>' + esc(e.taskName) + '</td><td>' + (e.phase.withSupport ? '配慮あり' : e.assessment ? 'アセスメント' : '配慮なし') + '</td><td>' + e.phase.completed + '</td><td>' + e.phase.defects + '</td><td>' + e.phase.questionCount + ' / ' + e.phase.promptCount + '</td><td>' + fmtDuration(e.phase.durationSec) + '</td><td>' + (e.assessment ? e.assessment.percent + '%' : '') + '</td></tr>').join('');
 }
 function toggleLog(force) { const el = $('log'); el.hidden = force === undefined ? !el.hidden : !force; if (!el.hidden) renderLog(); }
-$('btn-log').addEventListener('click', () => toggleLog());
+$('btn-move').addEventListener('click', () => openAreaPicker(false)); // 引っ越し（家の ばしょを かえる）
 $('btn-log-close').addEventListener('click', () => toggleLog(false));
 $('btn-clear').addEventListener('click', () => {
   const b = $('btn-clear');
@@ -13222,7 +13228,7 @@ function vrmCollect(root, out) {
 function vrmItems() {
   const modalOpen = !modal.hidden;
   if (modalOpen) return vrmCollect(modalCard, []);
-  if (vrMenu.tab === 'go') return vrmCollect(chipsEl, [{ t: 'head', text: 'MAP（行き先を えらぶ）' }]);
+  if (vrMenu.tab === 'go') return vrmCollect(chipsEl, [{ t: 'head', text: 'MAP（行き先を えらぶ）' }, { t: 'btn', el: $('btn-jobs'), text: '作業一覧（仕事で さがす）', sub: '', primary: true }]);
   if (vrMenu.tab === 'menu') { // 画面では とじて いる 一覧も、VR の 板には いつも 出す（一瞬 ひらいて 読む）
     const mp = $('menu-panel'); const was = mp.hidden; mp.hidden = false;
     const items = vrmCollect(document.querySelector('header.hud.top'), [{ t: 'head', text: 'メニュー' }]).filter((it) => !(it.el && (it.el.id === 'btn-settings' || it.el.id === 'btn-menu')));
