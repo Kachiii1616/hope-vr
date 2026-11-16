@@ -190,6 +190,8 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .joblist-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .joblist-head h2 { margin: 0; flex: 1 1 auto; }
 .joblist-head [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.st-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.st-tabs [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .joblist-body { flex: 1 1 auto; overflow: auto; margin-top: 10px; }
 .joblist-body h3 { font-size: 15px; margin: 14px 0 6px; color: var(--ink-soft); }
 .job-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
@@ -12953,11 +12955,14 @@ function openLookMaker(done) {
     if ($('lk-close')) $('lk-close').onclick = () => { Object.assign(cur, start); closeModal(); };
   });
 }
-// 設定
+// 設定（タブ：設定／スプレッドシート。最後に ひらいた タブを 覚える）
+let settingsTab = 'main';
 function openSettings() {
   if (!profile) { openOpening(); return; }
   modal.dataset.closable = '1';
   openModal('<h2>設定</h2>' +
+    '<div class="st-tabs" role="tablist"><button type="button" data-st-tab="main" aria-pressed="' + (settingsTab !== 'cloud') + '">設定</button><button type="button" data-st-tab="cloud" aria-pressed="' + (settingsTab === 'cloud') + '">スプレッドシート</button></div>' +
+    '<div data-st-pane="main"' + (settingsTab === 'cloud' ? ' hidden' : '') + '>' +
     '<label class="field" for="st-name">名前</label><input type="text" id="st-name" maxlength="12" value="' + esc(profile.name) + '" autocomplete="off">' +
     '<div class="field">性別</div>' + radio('st-g', GENDER, profile.gender) +
     '<div class="field">自分の 姿</div><div class="row" style="margin-top:0"><button type="button" id="st-look">キャラメイク</button></div>' +
@@ -12968,13 +12973,20 @@ function openSettings() {
     '<div class="field">VR の 目の 高さ</div>' + radio('st-eye', { auto: '自動（すわって いたら 立った 高さに）', stand: '保存を おした ときの 高さを 立った 高さに する', real: '自分の 身長の まま' }, vrEye.mode) +
     '<p>あそびかたを かえても、いままでの バッジ・お金・家具は のこります。</p>' +
     '<div class="row"><button type="button" class="primary" id="st-save">保存</button><button type="button" id="st-move">引っ越し</button><button type="button" id="st-close">とじる</button></div>' +
+    '<div class="row"><button type="button" id="st-reset">最初から やりなおす</button></div>' +
+    '</div><div data-st-pane="cloud"' + (settingsTab === 'cloud' ? '' : ' hidden') + '>' +
     '<div class="field">スプレッドシートに 保存（デモ）</div><p>gas/Code.gs の ウェブアプリの URL と、利用者ID（本名ではなく 番号など）を 入れると、ほかの 端末でも つづきから あそべます。</p>' +
     '<input type="text" id="st-url" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(cloud.url) + '" autocomplete="off">' +
     '<input type="text" id="st-id" placeholder="利用者ID（例：A001）" maxlength="32" value="' + esc(cloud.id) + '" autocomplete="off" style="margin-top:6px">' +
     '<div class="row"><button type="button" id="st-cloud">つないで 保存</button><button type="button" id="st-pull">スプレッドシートから 読みこむ</button></div>' +
     '<p id="st-cloud-status">' + esc(cloudStatus || (cloudOn() ? 'つながる 設定に なっています' : 'まだ つないで いません（このブラウザだけに 保存）')) + '</p>' +
-    '<div class="row"><button type="button" id="st-reset">最初から やりなおす</button></div>',
-  () => {
+    '<div class="row"><button type="button" id="st-close2">とじる</button></div></div>',
+  (card) => {
+    card.querySelectorAll('[data-st-tab]').forEach((b) => { b.onclick = () => {
+      settingsTab = b.dataset.stTab;
+      card.querySelectorAll('[data-st-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      card.querySelectorAll('[data-st-pane]').forEach((x) => { x.hidden = x.dataset.stPane !== settingsTab; });
+    }; });
     $('st-save').onclick = () => {
       profile.name = $('st-name').value.trim() || profile.name; profile.gender = pickVal('st-g') || profile.gender; profile.mode = pickVal('st-m') || profile.mode;
       setSfx(pickVal('st-sfx') !== 'off'); setBgm(pickVal('st-bgm') !== 'off'); setVrEye(pickVal('st-eye') || vrEye.mode); setVrComfort(pickVal('st-comfort') || vrComfort);
@@ -12985,7 +12997,7 @@ function openSettings() {
     const setCloud = () => { cloud.url = $('st-url').value.trim(); cloud.id = $('st-id').value.trim(); saveCloudCfg(); };
     $('st-cloud').onclick = () => { setCloud(); if (!cloudOn()) { $('st-cloud-status').textContent = 'URL と 利用者IDを 入れて ください'; return; } $('st-cloud-status').textContent = '保存中…'; cloudPost({ action: 'saveProfile', profile }).then(() => { $('st-cloud-status').textContent = cloudStatus; }); };
     $('st-pull').onclick = () => { setCloud(); $('st-cloud-status').textContent = '読みこみ中…'; cloudLoad(cloud.id).then((j) => { if (j && j.profile) { profile.updatedAt = ''; adoptCloudProfile(j.profile); renderHud(); $('st-cloud-status').textContent = '読みこみました（' + esc(profile.name) + 'さん）'; } else $('st-cloud-status').textContent = j ? 'この IDの 記録は ありません' : 'つながりません'; }); };
-    $('st-close').onclick = closeModal;
+    $('st-close').onclick = closeModal; $('st-close2').onclick = closeModal;
     $('st-reset').onclick = () => {
       const b = $('st-reset');
       if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'もう一度 押すと 名前・バッジ・お金・家が 消えます'; return; }
