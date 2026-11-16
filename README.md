@@ -13,6 +13,11 @@
   コントローラーで指して、トリガーでえらぶ。
   - GitHub Pages を使うなら: Settings → Pages → Source を「Deploy from a branch」、Branch を `main` / `/ (root)` にする。
     `https://kachiii1616.github.io/hope-vr/` で開ける（WebXR は https が必須）。
+- アプリとして 配る（PWA）: Pages の URL を スマホ・タブレットで ひらき、Android（Chrome）は メニューの「ホーム画面に 追加」、iPhone・iPad（Safari）は 共有ボタン →「ホーム画面に 追加」。
+  ホームの アイコンから 画面いっぱいで ひらき、一度 ひらいた あとは ネットが なくても 起動できる（スプレッドシートへの 保存だけは ネットが いる）。
+  - ファイル: `manifest.webmanifest`・`sw.js`（Service Worker）・`icons/`。ページ本体は ネットが あれば いつも 新しい 版を 読む。
+  - three.js・お守りの 写真・アイコンを 入れかえた ときは `sw.js` の `VERSION` を 1 つ 上げる（古い キャッシュを 消すため）。
+  - claude.ai の アーティファクトでは manifest と Service Worker を 読まない（ふつうの ページとして 動く）。
 - 外から読むライブラリは three.js（r128, cdnjs）とフォント（Google Fonts）だけ。ビルド不要の 1 ファイル。
 
 ## 記録の 保存先（デモ版：GAS ＋ スプレッドシート）

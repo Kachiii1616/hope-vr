@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HOPE しごとタウン</title>
+<meta name="theme-color" content="#e0662f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="しごとタウン">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Maru+Gothic:wght@500;700&family=Yuji+Syuku&display=swap">
@@ -268,6 +275,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       <button id="btn-walk" type="button">島を歩く</button>
       <button id="btn-season" type="button">季節：夏</button>
       <button id="btn-log" type="button">きろく</button>
+      <button id="btn-install" type="button" hidden>ホーム画面に 追加</button>
       <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
     </div>
   </div>
@@ -13625,6 +13633,28 @@ if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => { if (state.where === 'booth') { if (state.phase === 'choose' || state.phase === 'pick') showChoose(); else if (state.phase === 'work') drawWorkBoard(); } });
 }
 }
+
+// アプリとして 配る（PWA）：ホーム画面に 置くと 画面いっぱいで ひらき、ネットが なくても 起動できる。
+// manifest と Service Worker は GitHub Pages など 同じ 場所に ある ときだけ 使う（claude.ai の アーティファクトでは 読まない）
+(function pwa() {
+  const own = (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && window.top === window && !/claude|anthropic/.test(location.hostname);
+  if (!own) return;
+  const ln = document.createElement('link'); ln.rel = 'manifest'; ln.href = 'manifest.webmanifest'; document.head.appendChild(ln);
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 使えなくても ふつうに 動く */ }); });
+  const btn = document.getElementById('btn-install');
+  const installed = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  if (installed()) return;
+  let ask = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; btn.hidden = false; });
+  window.addEventListener('appinstalled', () => { ask = null; btn.hidden = true; });
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) btn.hidden = false; // iPhone・iPad は 自動で 聞いて こないので、やりかたを 出す
+  btn.addEventListener('click', () => {
+    if (ask) { ask.prompt(); ask.userChoice.finally(() => { ask = null; btn.hidden = true; }); return; }
+    const msg = 'Safari の 下の 共有ボタン（□に ↑）→「ホーム画面に 追加」で、アプリの ように 置けます';
+    alert(msg); // 読む 時間が いるので、すぐ 消える トーストでは なく 閉じるまで 出す
+  });
+})();
 
 // 看板の文字を正しいフォントで描くため、フォントが届いてから町を建てる（2 秒で見切る）。
 (function boot() {
