@@ -45,6 +45,7 @@ body {
 #stage canvas:active { cursor: grabbing; }
 
 .hud { position: fixed; left: 0; right: 0; pointer-events: none; z-index: 2; }
+.hud.top { z-index: 5; } /* ひらいた メニューが 地図・きろくの 上に 出る ように */
 .hud > * { pointer-events: auto; }
 .top {
   top: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -55,9 +56,17 @@ body {
 .brand small { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--ink-soft); margin-left: 8px; letter-spacing: 0; }
 .place { font-size: 13px; color: var(--ink-soft); background: var(--card); border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); }
 .spacer { flex: 1; }
-/* 設定は メニュー（作業一覧〜きろく）と 分けて いちばん 右に。左に 区切り線 */
-#btn-settings { position: relative; margin-left: 13px; }
-#btn-settings::before { content: ''; position: absolute; left: -13px; top: 15%; bottom: 15%; width: 2px; border-radius: 1px; background: var(--line); }
+/* 上の 帯の ボタンは「メニュー」1 つに まとめる（画面を ふさがない）。おすと 右上に 縦の 一覧が ひらく。
+   設定は メニュー（作業一覧〜きろく）と 分けて いちばん 下に。上に 区切り線 */
+.menu-wrap { position: relative; }
+#btn-menu { display: flex; align-items: center; gap: 6px; }
+#btn-menu[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.menu-panel { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; max-height: calc(100vh - 90px); overflow: auto; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.22); }
+.menu-panel[hidden] { display: none; }
+.menu-panel button { text-align: left; padding: 10px 14px; }
+#btn-settings { position: relative; margin-top: 7px; }
+#btn-settings::before { content: ''; position: absolute; left: 6px; right: 6px; top: -8px; height: 2px; border-radius: 1px; background: var(--line); }
 button {
   font: inherit; font-weight: 700; color: var(--ink); background: var(--card);
   border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; cursor: pointer;
@@ -228,6 +237,13 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 
 @media (max-width: 560px) {
   .brand small { display: none; }
+  /* スマホは 上の 帯を 1 だんに おさめる：題名は かくし、場所の 名前は 入りきらなければ「…」。メニューは いつも 右上 */
+  .brand { display: none; }
+  .top { gap: 6px; flex-wrap: nowrap; }
+  .top .place { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 10px; }
+  .top .spacer { flex: 0 0 0; }
+  .top .wallet { flex: none; } /* お金・バッジは 切らない（場所の 名前の ほうを ちぢめる） */
+  .menu-wrap { margin-left: auto; flex: none; }
   .instr { padding: 10px 12px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -241,13 +257,18 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
   <div class="place" id="place">島ぜんたい</div>
   <div class="place wallet" id="wallet" hidden></div>
   <div class="spacer"></div>
-  <button id="btn-home" type="button" hidden>家</button>
-  <button id="btn-jobs" type="button" class="primary">作業一覧</button>
-  <button id="btn-walk" type="button">島を歩く</button>
-  <button id="btn-season" type="button">季節：夏</button>
-  <button id="btn-log" type="button">きろく</button>
   <button id="btn-vr" type="button" class="primary" hidden>VR で入る</button>
-  <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
+  <div class="menu-wrap">
+    <button id="btn-menu" type="button" aria-expanded="false" aria-controls="menu-panel"><span aria-hidden="true">☰</span>メニュー</button>
+    <div class="menu-panel" id="menu-panel" hidden>
+      <button id="btn-jobs" type="button" class="primary">作業一覧</button>
+      <button id="btn-home" type="button" hidden>家</button>
+      <button id="btn-walk" type="button">島を歩く</button>
+      <button id="btn-season" type="button">季節：夏</button>
+      <button id="btn-log" type="button">きろく</button>
+      <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
+    </div>
+  </div>
 </header>
 
 <section class="instr" id="instr" aria-live="polite"></section>
@@ -8760,16 +8781,42 @@ for (let i = 0; i < 2; i++) {
 const VR_TIP = new THREE.Vector3(0, -0.02, -0.05); // ゆび先（コントローラーの 先から 少し 手前・下）
 const VR_TOUCH_PAD = 0.04; // 品物の まわり これだけ 近づけば さわった ことに
 const vrTipTmp = new THREE.Vector3(); const vrCtrTmp = new THREE.Vector3();
+// 手と 腕は にぎり（grip）の 空間に つける（腕時計と 同じ。+z が 手首・ひじの ほう、+y が 親指の ほう）。
+//   前腕は 手と いっしょに 動く。二の腕は 頭の 位置から 肩を おしはかって、肩 → ひじを つなぐ（stepVrArms）
+const VR_WRIST_Z = 0.05; const VR_FOREARM = 0.27; // にぎりの まん中から 手首まで・手首から ひじまで（m）
+const vrArmMat = { skin: new THREE.MeshLambertMaterial({ color: '#e8c4a8' }), sleeve: new THREE.MeshLambertMaterial({ color: '#3b6fb6' }), key: '' };
 const vrHands = [0, 1].map((i) => {
-  const c = renderer.xr.getController(i);
-  const hand = handMesh('#e8c4a8'); hand.position.set(0, -0.03, 0.06); hand.visible = false; c.add(hand);
+  const c = renderer.xr.getController(i); const grip = renderer.xr.getControllerGrip(i);
+  const hand = handMesh('#e8c4a8'); hand.rotation.z = Math.PI / 2; hand.visible = false; grip.add(hand); // てのひらを たてに（親指が 上）
+  hand.traverse((o) => { if (o.isMesh) o.material = vrArmMat.skin; });
+  const fa = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.033, VR_FOREARM, 14), vrArmMat.skin); // 前腕（手首が 細い）
+  fa.rotation.x = -Math.PI / 2; fa.position.z = VR_WRIST_Z + VR_FOREARM / 2; fa.visible = false; grip.add(fa); // 細い はし（手首）が 手の ほう（-z）
+  const ua = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 1, 14), vrArmMat.sleeve); ua.visible = false; ua.frustumCulled = false; scene.add(ua); // 二の腕（そで）。長さは まいかい かえる
+  const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), vrArmMat.sleeve); elbow.visible = false; scene.add(elbow);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshBasicMaterial({ color: '#4fc3f7', depthTest: false, fog: false }));
   dot.renderOrder = 9980; dot.visible = false; c.add(dot);
   const box = new THREE.Box3(); const outline = new THREE.Box3Helper(box, new THREE.Color('#ffd23f')); outline.visible = false; scene.add(outline);
   c.addEventListener('connected', (e) => { c.userData.src = e.data; });
   c.addEventListener('disconnected', () => { c.userData.src = null; });
-  return { c, line: c.children.find((o) => o.isLine), hand, dot, box, outline, touch: null, hover: null };
+  return { c, grip, line: c.children.find((o) => o.isLine), hand, fa, ua, elbow, dot, box, outline, touch: null, hover: null };
 });
+// 二の腕：肩（頭から 下に 0.24 m・横に 0.18 m・少し うしろ）から ひじ（前腕の はし）まで
+const vrArmTmp = { head: new THREE.Vector3(), fwd: new THREE.Vector3(), side: new THREE.Vector3(), sh: new THREE.Vector3(), el: new THREE.Vector3(), d: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
+function stepVrArms() {
+  const T = vrArmTmp; const lk = lookOf(profile); const key = lk.skin + '|' + lk.top;
+  if (key !== vrArmMat.key) { vrArmMat.key = key; vrArmMat.skin.color.set(lk.skin); vrArmMat.sleeve.color.set(lk.top); }
+  camera.getWorldPosition(T.head); camera.getWorldDirection(T.fwd); T.fwd.y = 0; if (T.fwd.lengthSq() < 1e-6) T.fwd.set(0, 0, -1); T.fwd.normalize();
+  T.side.crossVectors(T.fwd, T.up); // 右
+  vrHands.forEach((h) => {
+    const g = h.grip; const hd = g.userData.hand; const on = g.visible && (hd === 'left' || hd === 'right');
+    h.hand.visible = on; h.fa.visible = on; h.ua.visible = on; h.elbow.visible = on; if (!on) return;
+    g.updateMatrixWorld(true); g.localToWorld(T.el.set(0, 0, VR_WRIST_Z + VR_FOREARM));
+    T.sh.copy(T.head).addScaledVector(T.up, -0.24).addScaledVector(T.side, hd === 'right' ? 0.18 : -0.18).addScaledVector(T.fwd, -0.05);
+    T.d.subVectors(T.el, T.sh); const L = T.d.length(); if (L < 0.02) { h.ua.visible = false; h.elbow.position.copy(T.el); return; }
+    h.ua.position.copy(T.sh).addScaledVector(T.d, 0.5); h.ua.quaternion.setFromUnitVectors(T.up, T.d.divideScalar(L)); h.ua.scale.set(1, L, 1);
+    h.elbow.position.copy(T.el);
+  });
+}
 function vrBuzz(c, s, ms) {
   const src = c.userData.src; const a = src && src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0];
   if (!a || !a.pulse) return;
@@ -8790,11 +8837,12 @@ function vrTouchSelect(c, i) {
 }
 function stepVrHands() {
   const on = renderer.xr.isPresenting;
-  if (!on) { vrHands.forEach((h) => { h.hand.visible = false; h.outline.visible = false; h.dot.visible = false; h.touch = null; h.hover = null; }); return; }
+  if (!on) { vrHands.forEach((h) => { h.hand.visible = false; h.fa.visible = false; h.ua.visible = false; h.elbow.visible = false; h.outline.visible = false; h.dot.visible = false; h.touch = null; h.hover = null; }); return; }
+  stepVrArms();
   const cand = vrTouchSlots().map((o) => { const b = vrSlotBox(o.s); b.expandByScalar(VR_TOUCH_PAD); return { i: o.i, b }; }).filter((o) => !o.b.isEmpty());
   const clk = vrMenu.mesh.visible ? null : currentClickables();
   vrHands.forEach((h) => {
-    const c = h.c; h.hand.visible = c.visible;
+    const c = h.c;
     if (!c.visible) { h.outline.visible = false; h.dot.visible = false; return; }
     // さわる（持って いる 手は さわらない）
     let touch = null;
@@ -11018,7 +11066,7 @@ function buildRaceCourse() {
   // スタンドの 名前・売り場の 看板を えらぶと 中へ（歩いて いる とき）
   [nm, ticket].forEach((m) => { m.userData.kcEnter = true; plazaClickables.push(m); });
   KC.win = kcPanel('馬券売り場', 1.3, 0.78); KC.win.pg.position.set(KC_BUY.x, 1.62, AZ + 0.55); g.add(KC.win.pg); // まどの 前（買う 人の 方を 向く）
-  KC.seatSt = kcPanel('観客席', 1.0, 0.6); const sy = kcRowY(KC_SEAT.row); KC.seatSt.pg.position.set(KC_SEAT.x - 0.35, sy + 0.5, kcRowZ(KC_SEAT.row) + 0.05); KC.seatSt.pg.rotation.set(-0.95, Math.atan2(0.35, 0.5), 0, 'YXZ'); g.add(KC.seatSt.pg); // ひざの 前に 机の ように ねかせる（上の はしでも 目から 約 40° 下。前を 見れば コースに かからない。読む ときは 下を 見る）。VR の ときだけ 出す（画面では カードに 同じ ボタン）
+  KC.seatSt = kcPanel('観客席', 1.0, 0.6); const sy = kcRowY(KC_SEAT.row); KC.seatSt.pg.position.set(KC_SEAT.x - 0.58, sy + 1.02, kcRowZ(KC_SEAT.row) + 0.12); KC.seatSt.pg.rotation.set(-0.3, Math.atan2(0.58, 0.43), 0, 'YXZ'); g.add(KC.seatSt.pg); // 左ななめ前（正面から 約 55°）に 目より 少し 下で 立てる。前の だんの ベンチや 人に めりこまず、前を 見れば コースに かからない。読む ときは 左を 見る。VR の ときだけ 出す（画面では カードに 同じ ボタン）
   KC.seatSt.pg.visible = false;
   KC.pad = kcPanel('パドック', 1.3, 0.8); KC.pad.pg.position.set(KC_PAD.x - 0.7, KC_PAD.deckH + 1.1, KC_PAD.deck - 0.15); KC.pad.pg.rotation.set(-0.5, Math.atan2(0.7, 1.0), 0, 'YXZ'); g.add(KC.pad.pg); KC.pad.pg.visible = false; // 台の 左前（VR の ときだけ）。手すり（deck - 0.75・高さ deckH + 0.95）より 手前に おさめて、さくに めりこまない
   g.updateMatrixWorld(true);
@@ -13102,7 +13150,11 @@ function vrmItems() {
   const modalOpen = !modal.hidden;
   if (modalOpen) return vrmCollect(modalCard, []);
   if (vrMenu.tab === 'go') return vrmCollect(chipsEl, [{ t: 'head', text: 'MAP（行き先を えらぶ）' }]);
-  if (vrMenu.tab === 'menu') return vrmCollect(document.querySelector('header.hud.top'), [{ t: 'head', text: 'メニュー' }]).filter((it) => !(it.el && it.el.id === 'btn-settings'));
+  if (vrMenu.tab === 'menu') { // 画面では とじて いる 一覧も、VR の 板には いつも 出す（一瞬 ひらいて 読む）
+    const mp = $('menu-panel'); const was = mp.hidden; mp.hidden = false;
+    const items = vrmCollect(document.querySelector('header.hud.top'), [{ t: 'head', text: 'メニュー' }]).filter((it) => !(it.el && (it.el.id === 'btn-settings' || it.el.id === 'btn-menu')));
+    mp.hidden = was; return items;
+  }
   const out = [];
   if (!$('log').hidden) vrmCollect($('log'), out);
   vrmCollect($('instr'), out);
@@ -13318,7 +13370,7 @@ function vrToastShow(text) {
 //   （ゆびさして トリガーでも よい）。文字ばんは 手首の まわりを まわって、いつも 顔の ほうを 向く。
 //   左手が ない（右手だけ つないで いる）ときは、つながって いる ほうの 手首に つける。
 // ===========================================================================
-const WATCH_S = 0.085; const WATCH_R = 0.036; const WATCH_Z = 0.1; // 文字ばんの 大きさ・手首の 太さ・にぎりから 手首までの きょり（m）
+const WATCH_S = 0.085; const WATCH_R = 0.036; const WATCH_Z = 0.11; // 文字ばんの 大きさ・手首の 太さ・にぎりから 手首までの きょり（m）
 const vrWatch = (() => {
   const c = makeCanvas(512, 512); const tex = new THREE.CanvasTexture(c);
   const pivot = new THREE.Group(); pivot.visible = false; // 手首の まん中。z 軸（うで）の まわりを まわる
@@ -13478,10 +13530,19 @@ $('btn-season').addEventListener('click', () => setSeason(season === 'winter' ? 
 // 動作確認用（テストから 作業を 進めるため）
 $('btn-home').addEventListener('click', () => goHome());
 $('btn-settings').addEventListener('click', openSettings);
+// 上の 帯の「メニュー」：おすと 一覧を ひらく・とじる。一覧の ボタンを おした とき・ほかの ところを おした とき・Esc で とじる
+function setMenuOpen(open) {
+  $('menu-panel').hidden = !open; $('btn-menu').setAttribute('aria-expanded', String(open));
+  if (open) { const first = $('menu-panel').querySelector('button:not([hidden])'); if (first) first.focus({ preventScroll: true }); }
+}
+$('btn-menu').addEventListener('click', () => setMenuOpen($('menu-panel').hidden));
+$('menu-panel').addEventListener('click', (e) => { if (e.target.closest('button')) setMenuOpen(false); });
+document.addEventListener('pointerdown', (e) => { if (!$('menu-panel').hidden && !e.target.closest('.menu-wrap')) setMenuOpen(false); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu-panel').hidden) { setMenuOpen(false); $('btn-menu').focus(); } });
 window.hopeTown = { scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist,
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
-  renderer, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
+  renderer, vrHands, stepVrArms, stepVrWatch, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
   state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabPress, rehabSwipeThrow, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
   get profile() { return profile; }, quitWork, openJobList, openCafeOrder, sitCafe, endPlay, CAFE_ORDER, doLeisure, LEISURE, home, HOME_LEVELS, upgradeHome, askUpgrade, homeLv, FURN, goFurniture, furnShop, pickFurn, exitFurniture, vrReachShift, cheatCover() { const r = state.round; if (r && r.cover) { r.cover.surf.clearAll(); coverProgress(r, 1, performance.now()); } }, seasonal, LAKE, toWorld, nearbyActions, openShop, openBadgeBook, openSettings, openAreaPicker, openLookMaker, lookOf,
   // テスト用：オープニングを とばして 家を 用意する
