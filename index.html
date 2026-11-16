@@ -8554,7 +8554,7 @@ function currentClickables() {
 
 function handleRay(ray) {
   const hits = ray.intersectObjects(currentClickables(), false);
-  if (!hits.length) return;
+  if (!hits.length) { if (state.where === 'plaza') plazaJump(ray); return; }
   const obj = hits[0].object;
   if (obj.userData.ibaAct) { obj.userData.ibaAct(); return; }
   if (obj.userData.ibaEnter) { openIba(); return; }
@@ -8580,6 +8580,21 @@ function handleRay(ray) {
   else if (obj === b.btns.exit) exitToWalk();
   else { const k = Object.keys(b.btns).find((key) => b.btns[key] === obj); if (k && /^v\d$/.test(k)) pickVariant(Number(k.slice(1))); }
   renderHud();
+}
+
+// 島ぜんたいを 見わたして いる とき：お店や 旗 いがいの 地面を タップ（VR は ゆびさして トリガー）すると、その 場所へ 飛んで 歩く。
+//   建物・海・山を さした ときは、いちばん 近い 歩ける ところ（10 m まで）へ。向きは 見て いた 方向の まま
+function plazaJump(ray) {
+  const shown = (o) => { for (let x = o; x; x = x.parent) { if (!x.visible || x === rig || overviewOnly.includes(x)) return false; } return true; }; // 見わたし台・案内の 札は とおりぬける
+  const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && h.distance > 3 && shown(h.object));
+  if (!hit) return;
+  const p = hit.point; let to = walkable(p.x, p.z) ? new THREE.Vector3(p.x, 0, p.z) : null;
+  for (let r = 0.5; !to && r <= 10; r += 0.5) {
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; const x = p.x + Math.cos(a) * r; const z = p.z + Math.sin(a) * r; if (walkable(x, z)) { to = new THREE.Vector3(x, 0, z); break; } }
+  }
+  if (!to) { toast('そこへは 行けません（地面を タップ して ください）'); return; }
+  const from = camera.getWorldPosition(new THREE.Vector3());
+  playSfx('pop'); startWalk(to, Math.atan2(-(to.x - from.x), -(to.z - from.z)));
 }
 
 // ---- ピッキング（物流センター・山小屋・ボートの 受付）を VR で：品物を トリガーで にぎって 持ち、箱（かご）の 上で はなして 入れる。
@@ -9269,7 +9284,7 @@ function renderHud() {
   const el = $('instr');
   if (state.where === 'plaza') {
     el.innerHTML = '<span class="tag">Work Island</span><h2>やってみたい しごとを えらぶ</h2>' +
-      '<div>島の 地域ごとに、その土地の しごとが あります。旗や お店を タップ（VR では ゆびさして トリガー）すると、その お店の前に 移動します。ドラッグで 見回せます。</div>' +
+      '<div>島の 地域ごとに、その土地の しごとが あります。旗や お店を タップ（VR では ゆびさして トリガー）すると、その お店の前に 移動します。地面を タップすると、その 場所へ 飛んで 歩けます。ドラッグで 見回せます。</div>' +
       '<div class="row"><button type="button" class="primary" id="h-walk">島を 歩いてみる</button><button type="button" id="h-rehab">リハビリステーション</button><button type="button" id="h-iba">みんなの 居場所</button><button type="button" id="h-keiba">あそびの島（連絡船）</button></div>';
     $('h-walk').onclick = () => startWalk(); $('h-rehab').onclick = openRehab; $('h-iba').onclick = () => openIba(); $('h-keiba').onclick = () => boardBoat('main');
     return;
@@ -13019,8 +13034,8 @@ function openLookMaker(done) {
   });
 }
 // 設定（タブ：設定／スプレッドシート。最後に ひらいた タブを 覚える）
-let settingsTab = 'me'; // 設定の タブ：じぶん・音・VR・職員用
-const ST_TABS = [['me', 'じぶん'], ['sound', '音'], ['vr', 'VR'], ['staff', '職員用']];
+let settingsTab = 'me'; // 設定の タブ：一般・音・VR・職員用
+const ST_TABS = [['me', '一般'], ['sound', '音'], ['vr', 'VR'], ['staff', '職員用']];
 function openSettings() {
   if (!profile) { openOpening(); return; }
   modal.dataset.closable = '1';
@@ -13193,7 +13208,7 @@ const vrMenu = (() => {
   mesh.renderOrder = 9990; mesh.visible = false; mesh.frustumCulled = false; rig.add(mesh);
   return { c, ctx: c.getContext('2d'), tex, mesh, tab: 'now', scroll: 0, maxScroll: 0, regions: [], hover: -1, dirty: true, drawnAt: 0, wasModal: false, btnPrev: {} };
 })();
-const VRM_TABS = [['now', 'いま'], ['go', 'MAP'], ['menu', 'メニュー'], ['settings', '設定']]; // 設定は メニューと 分ける（えらぶと 設定の カードが ひらく）
+const VRM_TABS = [['now', 'HOME'], ['go', 'MAP'], ['menu', 'メニュー'], ['settings', '設定']]; // 設定は メニューと 分ける（えらぶと 設定の カードが ひらく）
 const vrmVisible = (el) => !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
 const vrmText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 // 画面の 一部（DOM）を、板に 描く 部品の 列に する
