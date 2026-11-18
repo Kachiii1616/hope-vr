@@ -10341,12 +10341,15 @@ function renderRehabHud(el) {
     (pl.game === 'fruit' && !xr && !pl.done ? '<div class="row"><button type="button" id="rh-left" style="flex:1;padding:12px">◀ 左手（' + handFruit('left', o) + '）</button><button type="button" id="rh-right" style="flex:1;padding:12px">右手（' + handFruit('right', o) + '） ▶</button></div>' : '') +
     (pl.game === 'volley' && !xr && !pl.done ? '<div class="row"><button type="button" id="rh-vl" style="flex:1;padding:12px">◀ 左手で うつ</button><button type="button" id="rh-vr" style="flex:1;padding:12px">右手で うつ ▶</button></div>' : '') +
     (pl.game === 'ball' && !xr && !pl.done ? '<div class="row"><button type="button" id="rh-throw">なげる（ふつうの 強さ）</button></div>' : '') +
-    '<div class="row">' + (pl.done ? '<button type="button" class="primary" id="rh-again">もう一度</button><button type="button" id="rh-menu">メニュー</button>' : '<button type="button" id="rh-menu">メニュー・設定</button>') + '<button type="button" id="rh-end">おわる</button></div>';
+    // VR では 設定の カードを 出さずに すぐ はじまるので、メニュー（種目）は ここ（板の HOME）で えらぶ
+    (xr ? '<h3>メニューを えらぶ</h3><div class="row">' + Object.entries(REHAB_GAMES).map(([k, n]) => '<button type="button" data-rh-game="' + k + '" aria-current="' + (k === pl.game) + '">' + n + '</button>').join('') + '</div>' : '') +
+    '<div class="row">' + (pl.done ? '<button type="button" class="primary" id="rh-again">もう一度</button>' + (xr ? '' : '<button type="button" id="rh-menu">メニュー</button>') : xr ? '<button type="button" id="rh-again">はじめから</button>' : '<button type="button" id="rh-menu">メニュー・設定</button>') + '<button type="button" id="rh-end">おわる</button></div>';
+  el.querySelectorAll('[data-rh-game]').forEach((bt) => { bt.onclick = () => { rehabOpt.game = bt.dataset.rhGame; rehabSave(); startRehab(); }; });
   if ($('rh-left')) { $('rh-left').onclick = () => rehabPress('left'); $('rh-right').onclick = () => rehabPress('right'); }
   if ($('rh-throw')) $('rh-throw').onclick = () => rehabSwipeThrow(0.55, 0);
   if ($('rh-vl')) { $('rh-vl').onclick = () => rehabVolleyPress('left'); $('rh-vr').onclick = () => rehabVolleyPress('right'); }
   if ($('rh-again')) $('rh-again').onclick = () => startRehab();
-  $('rh-menu').onclick = openRehab; $('rh-end').onclick = endPlay;
+  if ($('rh-menu')) $('rh-menu').onclick = openRehab; $('rh-end').onclick = endPlay;
   rehabStats();
 }
 // VR で ない ときの スワイプ・キー
