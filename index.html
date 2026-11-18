@@ -13446,8 +13446,8 @@ const vrMenu = (() => {
   mesh.renderOrder = 9990; mesh.visible = false; mesh.frustumCulled = false; rig.add(mesh);
   return { c, ctx: c.getContext('2d'), tex, mesh, tab: 'menu', scroll: 0, maxScroll: 0, regions: [], hover: -1, dirty: true, drawnAt: 0, wasModal: false, btnPrev: {}, hist: [], sx: 1, bookT0: 0 };
 })();
-// 板の タブ：メニューが 先頭。HOME は 家に いる ときだけ。MAP（行き先）は 腕時計の「MAP」から ひらくので タブには 出さない（vrMenu.tab は 'go'）。設定は えらぶと 設定の カードが ひらく
-const vrmTabs = () => [['menu', 'メニュー']].concat(state.where === 'home' ? [['now', 'HOME']] : [], [['settings', '設定']]);
+// 板の タブ：メニューが 先頭。HOME は いまの 場所と、そこで えらべる こと。MAP（行き先）は 腕時計の「MAP」から ひらくので タブには 出さない（vrMenu.tab は 'go'）。設定は えらぶと 設定の カードが ひらく
+const vrmTabs = () => [['menu', 'メニュー'], ['now', 'HOME'], ['settings', '設定']];
 const vrmVisible = (el) => !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
 const vrmText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 // 画面の 一部（DOM）を、板に 描く 部品の 列に する
@@ -13494,11 +13494,9 @@ function vrmItems() {
     mp.hidden = was;
     // 季節と、VR の 位置なおし
     items.push({ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる', half: true }, { t: 'btn', el: $('btn-recenter'), text: '位置を なおす', sub: 'ずれた ときに おす', half: true });
-    // 家の 外では HOME の タブが ないので、いまの 場所で できる こと（お店の はじめる・歩いて いる ときの 近くの あそび など）を 下に つづける
-    if (state.where !== 'home') { items.push({ t: 'head', text: 'いまの 場所' }); vrmCollect($('instr'), items); }
     return items;
   }
-  return vrmCollect($('instr'), []); // HOME（家の 中）
+  return vrmCollect($('instr'), [{ t: 'head', text: 'いまの 場所：' + vrmText($('place').textContent) }]); // HOME：いまの 場所と、そこで えらべる こと
 }
 // 文字を 幅に あわせて 折りかえす（日本語なので 1 文字ずつ はかる）
 function vrmWrap(ctx, text, w) {
@@ -13510,7 +13508,6 @@ function vrmWrap(ctx, text, w) {
 function drawVrMenu() {
   const { ctx } = vrMenu; const modalOpen = !modal.hidden;
   // 本（遊びの書・バッジ帳）は 横長の 見開きで 出す：板を 横に ひろげ（VRM_BOOK 倍）、その ぶん 横に ちぢめて 描く（字は つぶれない）
-  if (vrMenu.tab === 'now' && state.where !== 'home') vrMenu.tab = 'menu'; // HOME は 家の 中だけ
   const book = modalOpen && modalCard.classList.contains('book'); const sx = book ? VRM_BOOK : 1;
   if (sx !== vrMenu.sx) { vrMenu.sx = sx; vrMenu.bookT0 = book ? performance.now() : 0; }
   const W = VRM_W * sx; const H = VRM_H; const pad = 40; const inner = W - pad * 2;
