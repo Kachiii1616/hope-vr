@@ -4077,14 +4077,16 @@ let vrPlace = null; // { p, yaw, key }：さいごに moveRig で 立った と�
 const vrPlaceKey = () => state.where + '|' + (state.booth ? booths.indexOf(state.booth) : '') + '|' + (state.play ? state.play.kind + (state.play.at || '') : '');
 function vrRecenter(auto) { // auto：ゴーグルを かぶり直した ときに 自動で（歩いて いる ときは だまって 何も しない）
   if (!renderer.xr.isPresenting) { if (auto !== true) toast('VR の 中で 使えます'); return; }
-  if (state.where === 'walk' || state.where === 'opening') { if (auto !== true) toast('歩いて いる ときは ずれません。お店・家・席で 使えます'); return; }
+  // 目の 高さも はかり直す（「自分の 身長の まま」の 設定は はからない）。じっと して いる あいだに はかる（stepVrEye）
+  const eye = vrEye.mode !== 'real'; if (eye) { vrEye.measure = 1; vrEye.say = auto !== true; vrEye.deskRound = null; }
+  if (state.where === 'walk' || state.where === 'opening') { if (auto !== true) toast(eye ? '目の 高さを はかり直します。そのまま 前を 見て いて ください（歩いて いる ときは 立ち位置は そのまま）' : '歩いて いる ときは ずれません。お店・家・席で 使えます'); return; }
   const same = vrPlace && vrPlace.key === vrPlaceKey(); // 同じ 場所に いる あいだは 来た ときの 立ち位置へ。ちがえば いまの 体の まん中へ
   const pos = same ? vrPlace.p : rig.position; const yaw = same ? vrPlace.yaw : rig.rotation.y;
   const hy = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y; const ny = yaw - hy;
   const off = new THREE.Vector3(camera.position.x, 0, camera.position.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), ny);
   tween = null; rig.position.set(pos.x - off.x, rig.position.y, pos.z - off.z); rig.rotation.y = ny; look.yaw = 0;
   vrReach.pending = true; // お店の 作業中は、このあと 台に 手が とどく ところまで 出なおす
-  if (auto === true) toast('かぶり直したので 位置を そろえました'); else { playSfx('pop'); toast('位置を なおしました'); }
+  if (auto === true) toast('かぶり直したので 位置を そろえました'); else { playSfx('pop'); toast(eye ? '位置を なおしました。目の 高さも はかり直します（そのまま 前を 見て いて ください）' : '位置を なおしました'); }
 }
 function moveRig(pos, yaw, pitch, dur, opt) {
   vrReach.pending = true;
@@ -9164,7 +9166,12 @@ function vrDeskTarget() {
 function stepVrEye() {
   if (!renderer.xr.isPresenting) { vrLift.position.y = 0; return; }
   const h = camera.position.y; // 床からの 頭の 高さ（local-floor）
-  if (vrEye.measure && h > 0.3 && ++vrEye.measure > 20) { // 頭の 位置が とれて から 少し まって はかる
+  // 頭の 高さが 落ちついて から はかる：0.75 秒 ほど（45 コマ）つづけて 4 cm より 動かなければ その 高さ。ゴーグルを かぶって いる とちゅう・かがんで いる ときの 高さを ひろわない
+  if (vrEye.measure && h > 0.3) {
+    if (++vrEye.measure === 2 || Math.max(vrEye.hHi, h) - Math.min(vrEye.hLo, h) > 0.04) { vrEye.hLo = vrEye.hHi = h; vrEye.hN = 0; } // 動いて いる あいだは 数えなおす
+    vrEye.hLo = Math.min(vrEye.hLo, h); vrEye.hHi = Math.max(vrEye.hHi, h); vrEye.hN++;
+  }
+  if (vrEye.measure && h > 0.3 && (vrEye.hN >= 45 || vrEye.measure > 400)) { // 6 秒 たっても 落ちつかなければ その ときの 高さで
     vrEye.measure = 0;
     if (vrEye.mode === 'stand') vrEye.lift = Math.max(-0.4, Math.min(0.9, VR_EYE - h));
     else if (vrEye.mode === 'auto' || vrEye.mode === 'desk') vrEye.lift = h < 1.3 ? Math.min(0.9, VR_EYE - h) : 0;
@@ -9197,7 +9204,7 @@ vrBtn.addEventListener('click', async () => {
     comfort.has = false; if (vrComfort === 'strong') toast('左スティックを たおすと ワープで すすみます（家の 中・島を 見わたして いる ときは、たおし つづけると 歩きに 出ます）。気分が わるく なったら すぐ ゴーグルを はずして 休みましょう'); // VR 酔い対策
     setTimeout(() => toast('左手首の 腕時計に さわると、手首の 上に メニュー・MAP が 出ます（B か Y ボタンでも）'), 800);
     // ゴーグルを 外して かぶり直すと 立ち位置・向きが ずれる：見える ように もどった とき（と、ゴーグルが 基準を とりなおした とき）に 自動で そろえる
-    let away = false; const refit = () => { setTimeout(() => { if (xrSession !== s) return; if (vrEye.mode === 'auto' || vrEye.mode === 'desk') vrEye.measure = 1; vrRecenter(true); }, 900); }; // 頭の 位置が 落ちつくまで 少し まつ
+    let away = false; const refit = () => { setTimeout(() => { if (xrSession !== s) return; vrRecenter(true); }, 900); }; // 目の 高さも vrRecenter が はかり直す // 頭の 位置が 落ちつくまで 少し まつ
     s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'visible') { if (away) { away = false; refit(); } } else if (s.visibilityState === 'hidden') away = true; }); // hidden＝ゴーグルを 外した（メニューを 出しただけ の ときは そろえない）
     try { const ref = renderer.xr.getReferenceSpace(); if (ref && ref.addEventListener) ref.addEventListener('reset', refit); } catch (e) { /* なくても 続ける */ }
     s.addEventListener('end', () => { xrSession = null; syncVrFloat(); vrBtn.textContent = 'VR で入る'; camera.position.set(0, 1.6, 0); });
@@ -13536,7 +13543,7 @@ function vrmItems() {
     const items = vrmCollect(mp, [{ t: 'head', text: 'メニュー' }]).filter((it) => !(it.el && it.el.id === 'btn-settings'));
     mp.hidden = was;
     // 季節と、VR の 位置なおし
-    items.push({ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる', half: true }, { t: 'btn', el: $('btn-recenter'), text: '位置を なおす', sub: 'ずれた ときに おす', half: true });
+    items.push({ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる', half: true }, { t: 'btn', el: $('btn-recenter'), text: '位置を なおす', sub: '立ち位置・向き・目の 高さ', half: true });
     return items;
   }
   return vrmCollect($('instr'), [{ t: 'head', text: 'いまの 場所：' + vrmText($('place').textContent) }]); // HOME：いまの 場所と、そこで えらべる こと
