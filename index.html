@@ -11476,13 +11476,13 @@ function kbPlace() {
 function kbPlaceCourse() { const K = KC.K; KC.horses.forEach((h, k) => { const off = kbOff(k); kbPoint(KB_START + K.d[k], off, h.position); kbPoint(KB_START + K.d[k] + 0.3, off, kbTmp2); h.rotation.y = Math.atan2(kbTmp2.x - h.position.x, kbTmp2.z - h.position.z); }); }
 // 馬券の 種類（本物の 競馬と 同じ）。n＝えらぶ 頭数、ord＝着順どおり、top＝何着までを 見るか。6 頭だてなので 複勝は 2 着まで・枠連は なし（本物も 8 頭 以下は 枠連を 売らない）
 const KB_TYPES = {
-  win: { name: '単勝', short: '単', n: 1, top: 1, note: '1着を あてる' },
-  place: { name: '複勝', short: '複', n: 1, top: 2, note: '2着までに 入る' },
-  quinella: { name: '馬連', short: '馬連', n: 2, top: 2, note: '1・2着の 2頭（順番は どちらでも）' },
-  exacta: { name: '馬単', short: '馬単', n: 2, top: 2, ord: true, note: '1着→2着を 順番どおり' },
-  wide: { name: 'ワイド', short: 'ワ', n: 2, top: 3, note: '3着までに 入る 2頭' },
-  trio: { name: '3連複', short: '3複', n: 3, top: 3, note: '1〜3着の 3頭（順番は どちらでも）' },
-  trifecta: { name: '3連単', short: '3単', n: 3, top: 3, ord: true, note: '1着→2着→3着を 順番どおり' },
+  win: { name: '単勝', short: '単', n: 1, top: 1, note: '1着' },
+  place: { name: '複勝', short: '複', n: 1, top: 2, note: '2着まで' },
+  quinella: { name: '馬連', short: '馬連', n: 2, top: 2, note: '1・2着（順不同）' },
+  exacta: { name: '馬単', short: '馬単', n: 2, top: 2, ord: true, note: '1着→2着の 順' },
+  wide: { name: 'ワイド', short: 'ワ', n: 2, top: 3, note: '3着までに 2頭' },
+  trio: { name: '3連複', short: '3複', n: 3, top: 3, note: '1〜3着（順不同）' },
+  trifecta: { name: '3連単', short: '3単', n: 3, top: 3, ord: true, note: '1→2→3着の 順' },
 };
 const kbPicksText = (type, picks) => (KB_TYPES[type].ord ? picks : picks.slice().sort((x, y) => x - y)).map((k) => k + 1).join(KB_TYPES[type].ord ? '→' : '－'); // 順番を 問わない 馬券は 小さい 番号から
 const kbBetShort = (b) => KB_TYPES[b.type].short + ' ' + kbPicksText(b.type, b.picks) + '×' + b.amt;
@@ -11573,8 +11573,10 @@ function keibaShow() {
   let msg; let defs;
   if (K.phase === 'bet' || K.phase === 'post') {
     const T = KB_TYPES[K.type]; const full = K.picks.length === T.n; const MARK = ['①', '②', '③'];
-    const now = T.name + ' ' + (K.picks.length ? kbPicksText(K.type, K.picks) : '—') + (T.n === 1 ? '番 ' + H[K.picks[0]][0] : '') + '・' + K.amt + 'まい' + (full ? '（' + kbOdds(K, K.type, K.picks).toFixed(1) + '倍 → あたると ' + Math.floor(K.amt * kbOdds(K, K.type, K.picks)) + 'まい）' : '（あと ' + (T.n - K.picks.length) + '頭 えらぶ）');
-    msg = ['第 ' + K.no + ' レース：' + T.name + '＝' + T.note, 'メダル ' + md + 'まい　｜　' + now, { text: bets, color: '#8a5a2b' }];
+    // 札の 字は 3 行に おさめる（下の 出馬表に かさならない ように）
+    const now = 'えらび：' + (K.picks.length ? kbPicksText(K.type, K.picks) : '—') + (T.n === 1 ? '番' : '') + '・' + K.amt + 'まい' + (full ? '（' + kbOdds(K, K.type, K.picks).toFixed(1) + '倍 → ' + Math.floor(K.amt * kbOdds(K, K.type, K.picks)) + 'まい）' : '（あと ' + (T.n - K.picks.length) + '頭）');
+    const held = K.bets.length ? '馬券 ' + K.bets.length + 'まい：' + K.bets.map(kbBetShort).join('・') : '馬券は まだ ありません';
+    msg = ['第' + K.no + 'レース　' + T.name + '：' + T.note, now, { text: 'メダル ' + md + 'まい｜' + (held.length > 17 ? held.slice(0, 16) + '…' : held), color: '#8a5a2b' }];
     defs = H.map((h, k) => { const i = K.picks.indexOf(k); return { label: (k + 1) + ' ' + h[0] + (i >= 0 && T.n > 1 ? ' ' + (T.ord ? MARK[i] : '✓') : ''), act: () => kbPick(k), on: i >= 0, row: k < 3 ? 0 : 1, w: 0.4 }; })
       .concat(Object.entries(KB_TYPES).map(([t, v]) => ({ label: v.name, act: () => kbType(t), on: K.type === t, row: 2, w: 0.155 })))
       .concat([1, 5, 10].map((a) => ({ label: a + 'まい', act: () => { K.amt = a; keibaShow(); }, on: K.amt === a, row: 3, w: 0.2 })))
