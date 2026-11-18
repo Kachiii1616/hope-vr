@@ -13105,6 +13105,42 @@ function openModal(html, mount) {
 }
 function closeModal() { setTimeout(syncVrFloat, 0); modal.hidden = true; modalCard.innerHTML = ''; modalCard.classList.remove('full', 'wide', 'book'); modal.classList.remove('full'); if (home.bookOpen) setHomeBook(null); }
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden && modal.dataset.closable === '1') closeModal(); });
+// カーソルキー（矢印キー）で ボタンを 移る：おした 向きに ある いちばん 近い ボタンへ。Enter・スペースで おす。
+//   カード・メニューが ひらいて いる あいだは その 中だけ。とじて いる ときは 画面の ボタン（左下の カード・下の MAP・上の 帯・地図）。
+//   歩く・すべる・あそぶ など 矢印キーで 体を 動かす 場面では、ボタンは 動かさない（カード・メニューが 出て いる ときを のぞく）
+function arrowNavScope() {
+  if (!modal.hidden) return modalCard;
+  if (!$('menu-panel').hidden) return $('menu-panel');
+  if (state.where === 'play' || state.where === 'opening' || !$('pad').hidden) return null;
+  return document;
+}
+window.addEventListener('keydown', (e) => {
+  const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
+  const t = e.target; const typing = t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/^(radio|checkbox)$/.test(t.type)));
+  if (typing && dir[0]) return; // 文字を 打つ らんの 中の 左右は 文字の カーソル
+  const scope = arrowNavScope(); if (!scope) return;
+  const sel = scope === document ? '#instr button, #chips .chip, .chip-nav, #btn-jobs, header.hud.top button, #minimap button, #log button' : 'button, input, select, textarea, [tabindex="0"]';
+  const list = [...scope.querySelectorAll(sel)].filter((el) => !el.disabled && el.offsetParent !== null && el.getAttribute('aria-disabled') !== 'true');
+  if (!list.length) return;
+  e.preventDefault(); e.stopImmediatePropagation(); // 矢印キーで 歩きださない・ラジオボタンが 勝手に きりかわらない
+  const cur = list.includes(document.activeElement) ? document.activeElement : null;
+  let to = null;
+  if (!cur) to = (scope === document ? $('instr') : scope).querySelector('button.primary:not([disabled])') || list[0]; // はじめは いちばん 大事な ボタン
+  else {
+    const r = cur.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2; let best = Infinity;
+    list.forEach((el) => {
+      if (el === cur) return; const q = el.getBoundingClientRect();
+      // 向きに そって どれだけ 先か（はしから はしまで）と、横への ずれ
+      const along = dir[0] ? (dir[0] > 0 ? q.left - r.right : r.left - q.right) : (dir[1] > 0 ? q.top - r.bottom : r.top - q.bottom);
+      const mid = dir[0] ? (q.left + q.width / 2 - cx) * dir[0] : (q.top + q.height / 2 - cy) * dir[1]; if (mid <= 1) return;
+      const off = dir[0] ? Math.max(0, Math.max(q.top - r.bottom, r.top - q.bottom)) : Math.max(0, Math.max(q.left - r.right, r.left - q.right)); // 同じ 行（列）に 重なって いれば 0
+      const score = Math.max(0, along) + off * 3 + (dir[0] ? Math.abs(q.top + q.height / 2 - cy) : Math.abs(q.left + q.width / 2 - cx)) * 0.3;
+      if (score < best) { best = score; to = el; }
+    });
+    if (!to) { const i = list.indexOf(cur); to = list[(i + (dir[0] + dir[1] > 0 ? 1 : list.length - 1)) % list.length]; } // その 向きに なければ 順番で つぎ（前）へ
+  }
+  if (to) { to.focus(); if (to.scrollIntoView) to.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}, true);
 const radio = (name, opts, cur) => '<div class="choices" role="radiogroup">' + Object.entries(opts).map(([v, t]) => '<label><input type="radio" name="' + name + '" value="' + v + '"' + (v === cur ? ' checked' : '') + '> ' + t + '</label>').join('') + '</div>';
 const pickVal = (name) => { const el = modalCard.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : null; };
 const MODE_HTML = { money: 'お金と バッジ<small>しごとで お金と バッジ。お金で 家具を 買い、テントから 家を 大きく する</small>', badge: 'バッジのみ<small>お金は なし。バッジの 数で 家具が もらえ、家が 大きく なる</small>' };
