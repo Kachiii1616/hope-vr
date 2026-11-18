@@ -4123,15 +4123,8 @@ let snapReady = true;
 function moveInput(dt) {
   let fwd = (walkKeys.fwd ? 1 : 0) - (walkKeys.back ? 1 : 0); let strafe = 0; let turn = (walkKeys.right ? 1 : 0) - (walkKeys.left ? 1 : 0);
   // VR：左スティックで 歩く、右スティックで 30 度ずつ 向きを かえる（酔いにくい）
-  const xr = renderer.xr.isPresenting && renderer.xr.getSession();
-  if (xr) {
-    for (const src of xr.inputSources) {
-      const gp = src.gamepad; if (!gp || gp.axes.length < 4) continue;
-      const ax = gp.axes[2]; const ay = gp.axes[3];
-      if (src.handedness === 'left') { if (Math.hypot(ax, ay) > 0.2) { fwd = -ay; strafe = ax; } } // 右スティックの 向きかえは stepVrTurn（どこに いても きく）
-    }
-    turn = 0;
-  }
+  const xm = xrMove();
+  if (xm) { if (xm.fwd || xm.strafe) { fwd = xm.fwd; strafe = xm.strafe; } turn = 0; } // 右スティックの 向きかえは stepVrTurn（どこに いても きく）
   if (turn) look.yaw -= turn * 1.8 * dt; // パソコン・スマホは なめらかに 向きを かえる
   return { fwd, strafe };
 }
@@ -4186,13 +4179,20 @@ function walkArrive() {
 // VR：右スティック 左右で 30 度ずつ 向きを かえる。島を 歩く ときだけでなく、お店の 中・すわった 席・あそびの 場所でも きく
 //   メニュー板が 出て いる あいだは 右スティック 左右で タブを かえる（stepVrMenu）ので 回さない。移動の とちゅう（tween）も 回さない
 function stepVrTurn() {
-  const xr = renderer.xr.isPresenting && renderer.xr.getSession(); if (!xr) return;
-  for (const src of xr.inputSources) {
-    const gp = src.gamepad; if (!gp || src.handedness !== 'right' || gp.axes.length < 4) continue;
-    const ax = gp.axes[2];
-    if (Math.abs(ax) > 0.7 && snapReady && !tween && !vrMenu.mesh.visible) { snapTurn(ax > 0 ? -Math.PI / 6 : Math.PI / 6); snapReady = false; }
-    if (Math.abs(ax) < 0.3) snapReady = true;
-  }
+  const st = xrSticks(); if (!st) return;
+  const ax = st.right.x;
+  if (Math.abs(ax) > 0.7 && snapReady && !tween && !vrMenu.mesh.visible) { snapTurn(ax > 0 ? -Math.PI / 6 : Math.PI / 6); snapReady = false; }
+  if (Math.abs(ax) < 0.3) snapReady = true;
+}
+// VR：島を 見わたして いる とき・家の 中に いる ときは 歩く 場面では ないので、左スティックを しっかり たおし つづけたら 歩きに 出る
+//   （「スティックを たおしても 動かない」を なくす。カードや メニュー板が 出て いる あいだ・移動の とちゅうは 出ない）
+const vrGo = { t: 0 };
+function stepVrStartWalk(dt) {
+  const xm = xrMove();
+  if (!xm || tween || !modal.hidden || vrMenu.mesh.visible || (state.where !== 'plaza' && state.where !== 'home') || Math.hypot(xm.fwd, xm.strafe) < 0.75) { vrGo.t = 0; return; }
+  if ((vrGo.t += dt) < 0.35) return;
+  vrGo.t = 0; warp.ready = false; warp.next = performance.now() + 900; // 出た とたんに ワープ しない
+  if (state.where === 'home') { exitHome(); toast('家の 外に 出ました。左スティックで すすみます'); } else { startWalk(); toast('島を 歩きます。左スティックで すすみます'); }
 }
 function snapTurn(a) {
   camera.getWorldPosition(tmpHead); const before = tmpHead.clone();
@@ -9035,7 +9035,7 @@ vrBtn.addEventListener('click', async () => {
     await renderer.xr.setSession(s);
     camera.position.set(0, 0, 0); vrReach.pending = true; if (vrEye.mode === 'auto' || vrEye.mode === 'desk') vrEye.measure = 1; vrEye.deskRound = null;
     if (vrEye.mode === 'desk' && !vrEye.desk) setTimeout(vrDeskStart, 1600); // 作業の とちゅうで 入ったら、台に 手が とどく ところへ
-    comfort.has = false; if (vrComfort === 'strong') toast('左スティックを たおすと ワープで すすみます。気分が わるく なったら すぐ ゴーグルを はずして 休みましょう'); // VR 酔い対策
+    comfort.has = false; if (vrComfort === 'strong') toast('左スティックを たおすと ワープで すすみます（家の 中・島を 見わたして いる ときは、たおし つづけると 歩きに 出ます）。気分が わるく なったら すぐ ゴーグルを はずして 休みましょう'); // VR 酔い対策
     setTimeout(() => toast('左手首の 腕時計に さわると、手首の 上に メニュー・MAP が 出ます（B か Y ボタンでも）'), 800);
     s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR で入る'; camera.position.set(0, 1.6, 0); });
   } catch (e) { toast('VR を開けませんでした。ヘッドセットのブラウザで開いてください。'); }
@@ -9426,9 +9426,24 @@ const PLAY_NAME = { iba: 'みんなの 居場所', keiba: 'HOPE 競馬場', casi
 const isCafePlay = (k) => k === 'cafe' || k === 'terrace' || k === 'plaza';
 // 左スティック（VR）
 function xrMove() {
+  const st = xrSticks(); if (!st) return null;
+  return Math.hypot(st.left.x, st.left.y) > 0.2 ? { fwd: -st.left.y, strafe: st.left.x } : { fwd: 0, strafe: 0 };
+}
+// VR の スティックを 読む（left：歩く、right：向き・メニュー）。VR の 外では null。
+//   ・スティックは ふつう axes の 2・3 番。axes が 2 本しか ない 機種は 0・1 番を 読む
+//   ・左右が 分からない（handedness が none）コントローラーは 左（歩く）として あつかう
+//   ・コントローラーが 右の 1 本だけ なら、右スティックの 前後で 歩く（左右は 向きかえの まま）
+function xrSticks() {
   const xr = renderer.xr.isPresenting && renderer.xr.getSession(); if (!xr) return null;
-  for (const src of xr.inputSources) { const gp = src.gamepad; if (src.handedness === 'left' && gp && gp.axes.length >= 4 && Math.hypot(gp.axes[2], gp.axes[3]) > 0.2) return { fwd: -gp.axes[3], strafe: gp.axes[2] }; }
-  return { fwd: 0, strafe: 0 };
+  const out = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } }; let hasLeft = false; let hasRight = false;
+  for (const src of xr.inputSources) {
+    const gp = src.gamepad; if (!gp || !gp.axes || gp.axes.length < 2) continue;
+    const i = gp.axes.length >= 4 ? 2 : 0; const x = gp.axes[i] || 0; const y = gp.axes[i + 1] || 0;
+    if (src.handedness === 'right') { out.right = { x, y }; hasRight = true; }
+    else if (!hasLeft || src.handedness === 'left') { out.left = { x, y }; hasLeft = true; }
+  }
+  if (!hasLeft && hasRight && Math.abs(out.right.y) > Math.abs(out.right.x)) out.left = { x: 0, y: out.right.y };
+  return out;
 }
 // スケート：氷の 上では すべって 進み、ゆっくり 止まる
 function skateStep(dt, fwd, strafe) {
@@ -13452,17 +13467,15 @@ function stepVrMenu(dt, now) {
     vrmRay.ray.origin.setFromMatrixPosition(c.matrixWorld); vrmRay.ray.direction.set(0, 0, -1).applyMatrix4(vrmMat);
     const h = vrmHit(vrmRay); if (h && h.i >= 0) hover = h.i;
   }
-  for (const src of s.inputSources) {
-    const gp = src.gamepad; if (!gp || src.handedness !== 'right' || gp.axes.length < 4) continue;
+  { const st = xrSticks(); const ax = st ? st.right.x : 0; const ay = st ? st.right.y : 0;
     // 右スティック 左右：タブを となりへ（いま ⇄ MAP ⇄ メニュー）。カードの ときは タブが ないので うごかない
-    const ax = gp.axes[2];
     if (Math.abs(ax) > 0.7 && vrMenu.tabReady !== false && modal.hidden) {
       const T = VRM_TABS.filter(([k]) => k !== 'settings'); // 設定は カードを ひらく タブなので スティックでは 行かない
       const i = T.findIndex(([k]) => k === vrMenu.tab); const j = Math.max(0, Math.min(T.length - 1, i + (ax > 0 ? 1 : -1)));
       if (j !== i) { vrMenu.tab = T[j][0]; vrMenu.scroll = 0; vrMenu.dirty = true; playSfx('pop'); }
       vrMenu.tabReady = false;
     } else if (Math.abs(ax) < 0.3) vrMenu.tabReady = true;
-    if (Math.abs(gp.axes[3]) > 0.3 && vrMenu.maxScroll > 0) { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + gp.axes[3] * 900 * dt)); vrMenu.dirty = true; }
+    if (Math.abs(ay) > 0.3 && vrMenu.maxScroll > 0) { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + ay * 900 * dt)); vrMenu.dirty = true; }
   }
   if (hover !== vrMenu.hover) { vrMenu.hover = hover; vrMenu.dirty = true; }
   if (vrMenu.dirty && now - vrMenu.drawnAt > 120) drawVrMenu();
@@ -13603,6 +13616,7 @@ renderer.setAnimationLoop((now) => {
   stepVrTurn();
   stepBinoc(now);
   if (!renderer.xr.isPresenting) { camera.rotation.y = look.yaw; camera.rotation.x = -look.pitch; }
+  stepVrStartWalk(dt);
   walkStep(dt);
   stepFurn(dt);
   stepBoats(now); // 連絡船・観覧車（乗って いる 人より 先に 動かす）
@@ -13663,7 +13677,7 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu-p
 window.hopeTown = { scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist,
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
-  renderer, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
+  renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
   state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabPress, rehabSwipeThrow, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
   get profile() { return profile; }, quitWork, openJobList, openCafeOrder, sitCafe, endPlay, CAFE_ORDER, doLeisure, LEISURE, home, HOME_LEVELS, upgradeHome, askUpgrade, homeLv, FURN, goFurniture, furnShop, pickFurn, exitFurniture, vrReachShift, vrEye, vrDeskSurface, vrDeskTarget, cheatCover() { const r = state.round; if (r && r.cover) { r.cover.surf.clearAll(); coverProgress(r, 1, performance.now()); } }, seasonal, LAKE, toWorld, nearbyActions, openShop, openBadgeBook, openSettings, openAreaPicker, openLookMaker, lookOf,
   // テスト用：オープニングを とばして 家を 用意する
