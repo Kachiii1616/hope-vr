@@ -63,6 +63,7 @@ body {
 .brand small { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--ink-soft); margin-left: 8px; letter-spacing: 0; }
 .place { font-size: 13px; color: var(--ink-soft); background: var(--card); border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); }
 .spacer { flex: 1; }
+.top .season { flex: none; font-size: 13px; border-radius: 999px; padding: 4px 12px; } /* いまの 季節（おすと きりかわる） */
 /* 上の 帯の ボタンは「メニュー」1 つに まとめる（画面を ふさがない）。おすと 右上に 縦の 一覧が ひらく。
    設定は メニュー（作業一覧〜きろく）と 分けて いちばん 下に。上に 区切り線 */
 .menu-wrap { position: relative; }
@@ -71,7 +72,7 @@ body {
 .menu-panel { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; max-height: calc(100vh - 90px); overflow: auto; box-sizing: border-box;
   display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.22); }
 .menu-panel[hidden] { display: none; }
-.menu-panel button { text-align: left; padding: 10px 14px; }
+.menu-panel button { text-align: left; padding: 10px 14px; white-space: nowrap; }
 #btn-settings { position: relative; margin-top: 7px; }
 #btn-settings::before { content: ''; position: absolute; left: 6px; right: 6px; top: -8px; height: 2px; border-radius: 1px; background: var(--line); }
 button {
@@ -256,6 +257,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
   .top { gap: 6px; flex-wrap: nowrap; }
   .top .place { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 10px; }
   .top .spacer { flex: 0 0 0; }
+  .top .season { padding: 4px 10px; } .top .season-k { display: none; } /* スマホは「夏」「冬」だけ（場所の 名前に 場所を ゆずる） */
   .top .wallet { flex: none; } /* お金・バッジは 切らない（場所の 名前の ほうを ちぢめる） */
   .menu-wrap { margin-left: auto; flex: none; }
   .instr { padding: 10px 12px; font-size: 14px; }
@@ -270,16 +272,20 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
   <div class="brand">HOPE しごとタウン<small>職業体験 VR 下書き</small></div>
   <div class="place" id="place">島ぜんたい</div>
   <div class="place wallet" id="wallet" hidden></div>
+  <button id="btn-season" type="button" class="season" aria-label="季節を きりかえる"><span class="season-k">季節：</span>夏</button><!-- いまの 季節（HOME）。おすと 夏 ⇄ 冬 -->
   <div class="spacer"></div>
   <button id="btn-vr" type="button" class="primary" hidden>VR で入る</button>
   <div class="menu-wrap">
     <button id="btn-menu" type="button" aria-expanded="false" aria-controls="menu-panel"><span aria-hidden="true">☰</span>メニュー</button>
-    <!-- メニュー＝いま 何を するか。行き先（お店・作業一覧）は 下の MAP、きろく・スプレッドシートは 設定の「職員用」 -->
+    <!-- メニュー＝何を しに 行くか（家・仕事・リハビリ・遊び・居場所・遊びの島）。季節は 上の 帯（HOME）、引っ越しは 家の 中、きろく・スプレッドシートは 設定の「職員用」 -->
     <div class="menu-panel" id="menu-panel" hidden>
       <button id="btn-home" type="button" hidden>家</button>
-      <button id="btn-move" type="button">引っ越し</button>
-      <button id="btn-walk" type="button">島を歩く</button>
-      <button id="btn-season" type="button">季節：夏</button>
+      <button id="btn-work" type="button">仕事</button>
+      <button id="btn-rehab" type="button">リハビリテーション</button>
+      <button id="btn-free" type="button">お金の かからない 遊び</button>
+      <button id="btn-paid" type="button">お金の かかる 遊び</button>
+      <button id="btn-iba" type="button">みんなの 居場所</button>
+      <button id="btn-isle" type="button">遊びの島</button>
       <button id="btn-install" type="button" hidden>ホーム画面に 追加</button>
       <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
     </div>
@@ -3786,7 +3792,7 @@ function drawBadgeBoard() {
 }
 // 余暇の すごしかた（家の 中で えらぶ）。お金が かからない もの・かかる もの に わける。季節に 合う ものだけ 出す
 const LEISURE = [
-  { id: 'walk', name: '島を さんぽ', cost: 0, ok: () => true, go: () => exitHome() },
+  { id: 'walk', name: '島を さんぽ', cost: 0, ok: () => true, go: () => (state.where === 'home' && home.group ? exitHome() : startWalk()) },
   { id: 'climb', name: '山に のぼる', cost: 0, ok: () => season === 'summer', go: () => startClimb() },
   { id: 'swim', name: '海で 泳ぐ', cost: 0, ok: () => season === 'summer', go: () => { goBeach(); startSwim(); } },
   { id: 'sun', name: 'ビーチで 日向ぼっこ', cost: 0, ok: () => season === 'summer', go: () => { goBeach(); startSun(); } },
@@ -4297,7 +4303,7 @@ function applySeason() {
     ctx.fillText('この 看板を えらぶと ' + (winter ? 'スキー場' : '山小屋') + 'へ 行きます', W / 2, H * 0.89);
   });
   booths.forEach((b) => { if (b.job.season) { b.pin.material.opacity = isOpen(b.job) ? 1 : 0.4; } });
-  $('btn-season').textContent = '季節：' + SEASON_NAME[season];
+  $('btn-season').innerHTML = '<span class="season-k">季節：</span>' + SEASON_NAME[season];
 }
 
 function setSeason(next) {
@@ -9248,7 +9254,7 @@ function renderChips() {
   // 自分の 家（家が ある ときだけ 出す）。島ぜんたいの 前に おく
   const homeChip = document.createElement('button');
   homeChip.type = 'button'; homeChip.className = 'chip'; homeChip.dataset.home = '1';
-  homeChip.addEventListener('click', () => goHome());
+  homeChip.addEventListener('click', () => { if (state.phase !== 'work' && state.phase !== 'between' && state.where === 'play' && state.play) endPlay(); goHome(); }); // いまの あそびは 出てから 帰る
   chipsEl.appendChild(homeChip); syncHomeChip();
   const plazaChip = document.createElement('button');
   plazaChip.type = 'button'; plazaChip.className = 'chip'; plazaChip.dataset.plaza = '1'; plazaChip.innerHTML = '<i style="background:#e0662f"></i>島ぜんたい';
@@ -9290,7 +9296,6 @@ function renderHud() {
   $('btn-home').hidden = !home.group;
   $('place').textContent = state.where === 'plaza' ? '島ぜんたい' : state.where === 'walk' ? '島を 歩いています' : state.where === 'home' ? profile.name + 'さんの ' + homeName() + '（' + home.site.name + '）' : state.where === 'opening' ? 'フェリーで 入港中' : state.where === 'play' ? (state.play.room === 'casino' ? 'HOPE アミューズメント（バカラ・ポーカー フロア）' : PLAY_NAME[state.play.kind]) : state.where === 'furn' ? '家具屋（お店の 中）' : state.booth.job.area + '　' + state.booth.job.name + '・' + state.booth.job.work;
   $('pad').hidden = !(state.where === 'walk' || state.where === 'furn' || (state.where === 'play' && state.play && !['sun', 'cafe', 'terrace', 'plaza', 'rehab', 'iba', 'keiba', 'casino', 'boat', 'ferris'].includes(state.play.kind)) || (state.where === 'booth' && state.phase === 'work' && state.round && (state.round.cover || state.round.slide)));
-  $('btn-walk').textContent = state.where === 'walk' ? '見わたす' : '島を歩く';
   if ((isleChipMode() ? 'isle' : 'main') !== chipMode) { renderChips(); shownChip = -1; chipsEl.scrollLeft = 0; requestAnimationFrame(updateChipNav); }
   let cur;
   if (chipMode === 'isle') {
@@ -9355,11 +9360,11 @@ function renderHud() {
         return '<div class="tag" style="margin-top:8px">建てかえ（いまは ' + homeName() + '）</div><div class="row" style="margin-top:2px">' + (home.upAsk
           ? '<button type="button" class="primary" id="h-up-yes">' + esc(L.name) + 'に 建てかえる（' + homeCost(L) + '）</button><button type="button" id="h-up-no">やめる</button>'
           : '<button type="button" id="h-up"' + (homeCan(L) ? '' : ' aria-disabled="true" style="opacity:0.6"') + '>' + esc(L.name) + 'に 建てかえ<small style="display:block;font-weight:400">' + homeCost(L) + '</small></button>') + '</div>'; })() +
-      '<div class="row"><button type="button" class="primary" id="h-out">外に出る</button><button type="button" id="h-badges">バッジ帳</button><button type="button" id="h-look">キャラメイク</button><button type="button" id="h-plaza">島ぜんたい</button></div>' +
+      '<div class="row"><button type="button" class="primary" id="h-out">外に出る</button><button type="button" id="h-badges">バッジ帳</button><button type="button" id="h-look">キャラメイク</button><button type="button" id="h-move">引っ越し</button><button type="button" id="h-plaza">島ぜんたい</button></div>' +
       // 余暇の すごしかた（お金が かからない・かかる）
       [['お金が かからない よか', true], ['お金が かかる よか', false]].map(([t, free]) => '<div class="tag" style="margin-top:8px">' + t + '</div><div class="row" style="margin-top:2px">' +
         LEISURE.filter((l) => leisureFree(l) === free && l.ok()).map((l) => '<button type="button" data-leisure="' + l.id + '">' + esc(l.name) + (l.label ? '<small style="display:block;font-weight:400">' + esc(l.label) + '</small>' : '') + '</button>').join('') + '</div>').join('');
-    $('h-out').onclick = exitHome; $('h-badges').onclick = openBadgeBook; $('h-plaza').onclick = goPlaza; $('h-look').onclick = () => openLookMaker();
+    $('h-out').onclick = exitHome; $('h-badges').onclick = openBadgeBook; $('h-plaza').onclick = goPlaza; $('h-look').onclick = () => openLookMaker(); $('h-move').onclick = () => openAreaPicker(false);
     if ($('h-up')) $('h-up').onclick = askUpgrade; if ($('h-up-yes')) $('h-up-yes').onclick = upgradeHome; if ($('h-up-no')) $('h-up-no').onclick = cancelUpgrade;
     el.querySelectorAll('[data-leisure]').forEach((btn) => { btn.onclick = () => doLeisure(btn.dataset.leisure); });
     return;
@@ -13229,7 +13234,6 @@ function renderLog() {
     logEntries.map((e) => '<tr><td>' + esc(e.taskName) + '</td><td>' + (e.phase.withSupport ? '配慮あり' : e.assessment ? 'アセスメント' : '配慮なし') + '</td><td>' + e.phase.completed + '</td><td>' + e.phase.defects + '</td><td>' + e.phase.questionCount + ' / ' + e.phase.promptCount + '</td><td>' + fmtDuration(e.phase.durationSec) + '</td><td>' + (e.assessment ? e.assessment.percent + '%' : '') + '</td></tr>').join('');
 }
 function toggleLog(force) { const el = $('log'); el.hidden = force === undefined ? !el.hidden : !force; if (!el.hidden) renderLog(); }
-$('btn-move').addEventListener('click', () => openAreaPicker(false)); // 引っ越し（家の ばしょを かえる）
 $('btn-log-close').addEventListener('click', () => toggleLog(false));
 $('btn-clear').addEventListener('click', () => {
   const b = $('btn-clear');
@@ -13302,10 +13306,10 @@ function vrmItems() {
   if (vrMenu.tab === 'go') return vrmCollect(chipsEl, [{ t: 'head', text: 'MAP（行き先を えらぶ）' }, { t: 'btn', el: $('btn-jobs'), text: '作業一覧（仕事で さがす）', sub: '', primary: true }]);
   if (vrMenu.tab === 'menu') { // 画面では とじて いる 一覧も、VR の 板には いつも 出す（一瞬 ひらいて 読む）
     const mp = $('menu-panel'); const was = mp.hidden; mp.hidden = false;
-    const items = vrmCollect(document.querySelector('header.hud.top'), [{ t: 'head', text: 'メニュー' }]).filter((it) => !(it.el && (it.el.id === 'btn-settings' || it.el.id === 'btn-menu')));
+    const items = vrmCollect(document.querySelector('header.hud.top'), [{ t: 'head', text: 'メニュー' }]).filter((it) => !(it.el && (it.el.id === 'btn-settings' || it.el.id === 'btn-menu' || it.el.id === 'btn-season')));
     mp.hidden = was; return items;
   }
-  const out = [];
+  const out = [{ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる' }]; // HOME：いまの 季節
   if (!$('log').hidden) vrmCollect($('log'), out);
   vrmCollect($('instr'), out);
   return out;
@@ -13673,11 +13677,45 @@ document.querySelectorAll('#pad button').forEach((btn) => {
   btn.addEventListener('pointerdown', set(true));
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => btn.addEventListener(t, set(false)));
 });
-$('btn-walk').addEventListener('click', () => { if (state.where === 'walk') goPlaza(); else startWalk(); });
+// メニューの 行き先。作業の とちゅうは 行かない。いまの あそび（リハビリ・居場所 など）は 出てから 行く
+const MENU_OWN = ['rehab', 'iba', 'isle']; // メニューに 自分の 行が ある もの（遊びの 一覧には 出さない）
+function menuReady() {
+  if (!profile) return false;
+  if (state.phase === 'work' || state.phase === 'between') { toast('作業が おわってから 行けます'); return false; }
+  return true;
+}
+const menuCanPay = (id) => { const l = LEISURE.find((x) => x.id === id); if (l && l.price && profile.mode === 'money' && profile.money < l.price) { toast('お金が たりません（' + yen(l.price) + '）'); return false; } return true; }; // 払えない ときは いまの 場所から 出ない
+function menuLeave() { if (state.where === 'play' && state.play) endPlay(); tween = null; }
+// 遊びの 一覧（お金の かからない・かかる）。季節に 合う ものだけ 出す
+function openPlayList(free) {
+  if (!menuReady()) return;
+  if (isleChipMode()) { toast('あそびの島では 下の MAP から 行き先を えらべます。Work Island の 遊びは 連絡船で もどってから'); return; }
+  const list = LEISURE.filter((l) => leisureFree(l) === free && l.ok() && !MENU_OWN.includes(l.id));
+  modal.dataset.closable = '1';
+  openModal('<h2>' + (free ? 'お金の かからない 遊び' : 'お金の かかる 遊び') + '（' + SEASON_NAME[season] + '）</h2><p>' + (free ? 'お金を つかわずに 楽しめます。' : profile.mode === 'money' ? 'お金：' + yen(profile.money) : 'バッジのみモードなので、お金は かかりません。') + ' 季節を かえると 出てくる 遊びも かわります。</p>' +
+    '<div class="pick-list">' + list.map((l) => '<button type="button" data-leisure="' + l.id + '"><span><b>' + esc(l.name) + '</b>' + (l.label ? '<small>' + esc(l.label) + '</small>' : '') + '</span></button>').join('') + '</div>' +
+    '<div class="row"><button type="button" id="pl-close">とじる</button></div>',
+  (card) => {
+    card.querySelectorAll('[data-leisure]').forEach((btn) => { btn.onclick = () => { if (!menuCanPay(btn.dataset.leisure)) return; closeModal(); menuLeave(); doLeisure(btn.dataset.leisure); }; });
+    $('pl-close').onclick = closeModal;
+  });
+}
+$('btn-work').addEventListener('click', () => openJobList());
+$('btn-rehab').addEventListener('click', rehabChipGo);
+$('btn-free').addEventListener('click', () => openPlayList(true));
+$('btn-paid').addEventListener('click', () => openPlayList(false));
+$('btn-iba').addEventListener('click', () => { if (!menuReady()) return; if (ibaNow() && state.play.room === 'iba') { toast('いま みんなの 居場所に います'); return; } menuLeave(); openIba(); });
+$('btn-isle').addEventListener('click', () => {
+  if (!menuReady()) return;
+  if (isleChipMode()) { if (renderer.xr.isPresenting) toast('いま 遊びの島に います。MAP から 行き先を えらべます'); else isleMenu(false); return; }
+  if (state.where === 'play' && state.play && state.play.kind === 'boat') { toast('いま 連絡船に のって います'); return; }
+  if (!menuCanPay('isle')) return;
+  menuLeave(); doLeisure('isle');
+});
 applySeason();
 $('btn-season').addEventListener('click', () => setSeason(season === 'winter' ? 'summer' : 'winter'));
 // 動作確認用（テストから 作業を 進めるため）
-$('btn-home').addEventListener('click', () => goHome());
+$('btn-home').addEventListener('click', () => { if (!menuReady()) return; menuLeave(); goHome(); });
 $('btn-settings').addEventListener('click', openSettings);
 // 上の 帯の「メニュー」：おすと 一覧を ひらく・とじる。一覧の ボタンを おした とき・ほかの ところを おした とき・Esc で とじる
 function setMenuOpen(open) {
