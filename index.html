@@ -264,6 +264,10 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .book-foot button.primary { background: #2b2420; color: #fffaf0; }
 .book-foot button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 640px) { .book-spread { grid-template-columns: 1fr; } .book-spread::after { display: none; } .book-page { min-height: 0; } .book-page + .book-page { border-top: 1px dashed #d9cdb4; } }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 8px; }
+.album button { padding: 6px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.album img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; }
+.album small { font-weight: 400; color: var(--ink-soft); }
 .badge-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
 .badge-table td, .badge-table th { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); }
 .medal { display: inline-block; min-width: 2.4em; text-align: center; border-radius: 999px; padding: 1px 8px; font-weight: 700; color: #1f2a33; }
@@ -323,6 +327,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       <button id="btn-paid" type="button">お金の かかる 遊び</button>
       <button id="btn-iba" type="button">みんなの 居場所</button>
       <button id="btn-isle" type="button">遊びの島</button>
+      <button id="btn-album" type="button" hidden>写真（アルバム）</button><!-- 写真を とった あとだけ 出る -->
       <button id="btn-recenter" type="button" hidden>VR の 位置を なおす</button><!-- VR の 板の HOME に 出す（画面では 出さない） -->
       <button id="btn-install" type="button" hidden>ホーム画面に 追加</button>
       <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
@@ -445,7 +450,7 @@ const JOBS = [
       const wipe = {
         work: '台ふき', short: '台ふき', rounds: 3,
         intro: '利用者さんの 家の キッチンの 台・机・食卓・ローテーブルの うち、よごれている 家具の 前へ 行って、上を ぜんぶ ふきます。家具は 動かしません。ふき残しが ないように。',
-        defect: '（ふき残しが あると おわらない）',
+        defect: '（少しの ふき残しは だいじょうぶ）',
         round() {
           return { title: '台ふきで 台の 上を ぜんぶ ふく', shortTitle: '台の 上を ぜんぶ ふく', items: [], need: [], ordered: false, layout: 'wipe' };
         },
@@ -3135,8 +3140,8 @@ const DECO_X = 1.97;
 // 清掃の 台ふき（下の CLEAN_LAYOUTS.wipe）
 //   台ふきは 利用者さんの 家（リビング・ダイニング・キッチン）。家具は 部屋に 置いた まま 動かさない
 const WIPE_FURN = [
-  { name: 'キッチンの 台', kind: 'counter', x: -1.77, z: 2.68, w: 0.6, d: 1.1, h: 0.85, face: '-x' }, // 右の かべ（テレビと 食卓の あいだ）に つけて ある。かべを 向いて ふく
-  { name: '机', kind: 'desk', x: 1.77, z: 2.7, w: 0.6, d: 1.0, h: 0.72, face: 'x' }, // 左の かべに つけて ある。かべを 向いて ふく
+  { name: 'キッチンの 台', kind: 'counter', x: -1.8, z: 2.68, w: 0.6, d: 1.1, h: 0.85, face: '-x' }, // 右の かべ（テレビと 食卓の あいだ）に つけて ある。かべを 向いて ふく
+  { name: '机', kind: 'desk', x: 1.8, z: 2.7, w: 0.6, d: 1.0, h: 0.72, face: 'x' }, // 左の かべに つけて ある。かべを 向いて ふく
   { name: '食卓', kind: 'table', x: -1.25, z: 3.65, w: 1.0, d: 0.8, h: 0.7 },
   { name: 'ローテーブル', kind: 'low', x: 1.35, z: 1.6, w: 0.9, d: 0.55, h: 0.4, back: true }, // ソファの 前。入口がわから ふく
 ];
@@ -3584,14 +3589,14 @@ function rewardFor(job, s, withSupport) {
 
 // ---- 家具（買う・もらう）。at は 家の 中の 置き場所（家の 向きの 座標）
 const CATALOG = [
-  { id: 'plant', name: '観葉植物', price: 300, badges: 1, at: [-1.85, 0, -1.6], ry: 0 },
+  { id: 'plant', name: '観葉植物', price: 300, badges: 1, at: [-1.96, 0, -1.76], ry: 0 }, // 家具は かべに つける（かべの 内がわは x ±2.15・z ±1.95）
   { id: 'rug', name: 'ラグ', price: 400, badges: 2, at: [0, 0.105, 0.2], ry: 0 },
-  { id: 'lamp', name: 'スタンドライト', price: 500, badges: 3, at: [1.85, 0, -1.6], ry: 0 },
-  { id: 'picture', name: '海の 絵', price: 600, badges: 4, at: [-2.16, 1.6, -0.6], ry: Math.PI / 2 },
-  { id: 'shelf', name: '本だな', price: 800, badges: 6, at: [1.95, 0, 1.35], ry: -Math.PI / 2 },
-  { id: 'sofa', name: 'ソファ', price: 1200, badges: 8, at: [-1.72, 0, -0.6], ry: Math.PI / 2 },
-  { id: 'tv', name: 'テレビ', price: 1500, badges: 10, at: [1.9, 0, -0.75], ry: -Math.PI / 2 }, // 右の かべの まん中は 勉強机（buildHomeDesk）
-  { id: 'bed', name: 'ベッド', price: 2000, badges: 12, at: [-1.5, 0, 1.15], ry: 0 },
+  { id: 'lamp', name: 'スタンドライト', price: 500, badges: 3, at: [1.95, 0, -1.75], ry: 0 },
+  { id: 'picture', name: '海の 絵', price: 600, badges: 4, at: [-2.13, 1.6, -0.85], ry: Math.PI / 2 },
+  { id: 'shelf', name: '本だな', price: 800, badges: 6, at: [1.99, 0, 1.35], ry: -Math.PI / 2 },
+  { id: 'sofa', name: 'ソファ', price: 1200, badges: 8, at: [-1.75, 0, -0.85], ry: Math.PI / 2 },
+  { id: 'tv', name: 'テレビ', price: 1500, badges: 10, at: [1.94, 0, -0.75], ry: -Math.PI / 2 }, // 右の かべの まん中は 勉強机（buildHomeDesk）
+  { id: 'bed', name: 'ベッド', price: 2000, badges: 12, at: [-1.62, 0, 0.96], ry: 0 }, // 左の かべと 入口がわの かべの かど（前は 入口の かべを つきぬけて いた）
 ];
 const FURNITURE = {
   plant() { const g = new THREE.Group(); part(g, cyl(0.17, 0.13, 0.3, 16), '#c46a3a', 0, 0.15, 0); [[0, 0.55, 0, 0.22], [0.1, 0.8, 0.05, 0.18], [-0.08, 0.95, -0.04, 0.16]].forEach(([x, y, z, r]) => part(g, new THREE.IcosahedronGeometry(r, 0), '#4f9a45', x, y, z, { flatShading: true })); part(g, cyl(0.02, 0.02, 0.6, 6), '#6b4a2a', 0, 0.55, 0); return g; },
@@ -3905,7 +3910,7 @@ const HOME_BOOKS = { play: { name: '遊びの書', color: '#2f7d4f', x: -0.17 },
 function buildHomeDesk() {
   if (home.desk) home.group.remove(home.desk);
   const g = new THREE.Group(); home.group.add(g); home.desk = g; home.deskClick = []; home.books = {};
-  g.position.set(home.HW / 2 - 0.36, 0.1, homeZ(0.3)); g.rotation.y = -Math.PI / 2;
+  g.position.set(home.HW / 2 - 0.3, 0.1, homeZ(0.3)); g.rotation.y = -Math.PI / 2; // 机の うしろの 板が かべに つく
   const wood = '#a9794a'; const dark = '#7a5636';
   part(g, box(0.78, 0.04, 0.5), wood, 0, 0.72, 0); // 天板
   [[-0.35, -0.21], [0.35, -0.21], [-0.35, 0.21], [0.35, 0.21]].forEach(([x, z]) => part(g, box(0.05, 0.7, 0.05), dark, x, 0.35, z));
@@ -3931,7 +3936,7 @@ function buildHomeDesk() {
       for (let i = 0; i < 6; i++) part(open, box(0.2, 0.002, 0.012), i === 0 ? B.color : '#b9ad96', sd * 0.135, 0.046, -0.12 + i * 0.045).rotation.z = -sd * 0.07; });
     home.books[k] = { shut, open };
     // かべの 札（おすと 本が ひらく）
-    const tag = act(makeButton(B.name + 'を ひらく', B.color, 0.62, 0.14)); tag.scale.setScalar(0.8); tag.position.set(0, 1.42 + (k === 'play' ? 0.09 : -0.09), -0.3); g.add(tag);
+    const tag = act(makeButton(B.name + 'を ひらく', B.color, 0.62, 0.14)); tag.scale.setScalar(0.8); tag.position.set(0, 1.42 + (k === 'play' ? 0.09 : -0.09), -0.24); g.add(tag);
   });
   setHomeBook(home.bookOpen && !modal.hidden ? home.bookOpen : null);
 }
@@ -4079,6 +4084,7 @@ function vrRecenter(auto) { // auto：ゴーグルを かぶり直した とき�
   if (!renderer.xr.isPresenting) { if (auto !== true) toast('VR の 中で 使えます'); return; }
   // 目の 高さも はかり直す（「自分の 身長の まま」の 設定は はからない）。じっと して いる あいだに はかる（stepVrEye）
   const eye = vrEye.mode !== 'real'; if (eye) { vrEye.measure = 1; vrEye.say = auto !== true; vrEye.deskRound = null; }
+  if (state.where === 'play' && state.play && state.play.kind === 'ferris') { state.play.off = vrSeatOff(Math.PI, true); if (auto !== true) { playSfx('pop'); toast('ゴンドラの 席に すわりなおしました'); } return; } // 観覧車：ゴンドラの ベンチの 上へ
   if (state.where === 'walk' || state.where === 'opening') { if (auto !== true) toast(eye ? '目の 高さを はかり直します。そのまま 前を 見て いて ください（歩いて いる ときは 立ち位置は そのまま）' : '歩いて いる ときは ずれません。お店・家・席で 使えます'); return; }
   const same = vrPlace && vrPlace.key === vrPlaceKey(); // 同じ 場所に いる あいだは 来た ときの 立ち位置へ。ちがえば いまの 体の まん中へ
   const pos = same ? vrPlace.p : rig.position; const yaw = same ? vrPlace.yaw : rig.rotation.y;
@@ -7784,8 +7790,9 @@ function mopHead(things, px, pz, dx, dz, maxReach) {
   return { x, z, blocked: bad(x, z) };
 }
 const MOP_ROOMS = [
-  [{ kind: 'bed', x: -1.5, z: 3.1, w: 1.0, d: 2.0 }, { kind: 'cabinet', x: 1.55, z: 3.6, w: 1.0, d: 0.5 }, { kind: 'bucket', x: 1.75, z: 1.0, w: 0.36, d: 0.36 }],
-  [{ kind: 'bed', x: 1.5, z: 3.1, w: 1.0, d: 2.0 }, { kind: 'cabinet', x: -1.55, z: 3.6, w: 1.0, d: 0.5 }, { kind: 'chair', x: -0.3, z: 2.3, w: 0.5, d: 0.5 }, { kind: 'bucket', x: -1.75, z: 1.0, w: 0.36, d: 0.36 }],
+  // ベッドと たなは かべに つける（ROOM の はし。かべとの すきまに ふけない よごれを のこさない）。ベッドは 頭を 入口がわの かべに、たなは 背中を 入口がわの かべに
+  [{ kind: 'bed', x: -1.6, z: 3.3, w: 1.0, d: 2.0 }, { kind: 'cabinet', x: 1.6, z: 4.05, w: 1.0, d: 0.5 }, { kind: 'bucket', x: 1.75, z: 1.0, w: 0.36, d: 0.36 }],
+  [{ kind: 'bed', x: 1.6, z: 3.3, w: 1.0, d: 2.0 }, { kind: 'cabinet', x: -1.6, z: 4.05, w: 1.0, d: 0.5 }, { kind: 'chair', x: -0.3, z: 2.3, w: 0.5, d: 0.5 }, { kind: 'bucket', x: -1.75, z: 1.0, w: 0.36, d: 0.36 }],
 ];
 const CLEAN_LAYOUTS = {
   mop(ctx, def) {
@@ -7972,8 +7979,8 @@ function coverLocalDir(g) { camera.getWorldDirection(coverTmp); const d = coverT
 function coverProgress(r, n, now) {
   if (n > 0) { r.lastActionAt = now; if (!r.cover.lastSfx || now - r.cover.lastSfx > 220) { r.cover.lastSfx = now; playSfx(r.cover.sfx || 'wipe'); } if (r.cover.mark.visible && !r.cover.surf.isDirty(r.cover.mark.position.x, r.cover.mark.position.z)) r.cover.mark.visible = false; if (r.cover.grow) r.cover.grow(r.cover.surf.ratio()); }
   const pct = Math.floor(r.cover.surf.ratio() * 100);
-  if (pct !== r.cover.pct) { r.cover.pct = pct; if (!r.cover.lastDraw || now - r.cover.lastDraw > 250 || r.cover.surf.ratio() >= 0.95) { r.cover.lastDraw = now; drawWorkBoard(); renderHud(); } }
-  const goal = r.cover.walk ? 0.95 : 0.97; // 歩いて ふく もの（モップ・雪かき）は すみの 少しの のこりで 止まらないよう 95%
+  if (pct !== r.cover.pct) { r.cover.pct = pct; if (!r.cover.lastDraw || now - r.cover.lastDraw > 250 || r.cover.surf.ratio() >= 0.8) { r.cover.lastDraw = now; drawWorkBoard(); renderHud(); } }
+  const goal = r.cover.walk ? 0.85 : 0.9; // 少し のこって いても おわり（すみ・家具の きわの のこりを さがし まわらなくて よい）。歩いて ふく もの（モップ・雪かき）は 85%、台ふきは 90%
   if (r.cover.surf.ratio() >= goal && !r.cover.done) {
     r.cover.done = true; r.cover.surf.clearAll(); r.cover.mark.visible = false;
     if (r.cover.back) r.cover.back();
@@ -9510,9 +9517,9 @@ function renderHud() {
     if (k === 'iba') { renderIbaHud(el); return; }
     if (k === 'keiba') { renderKeibaHud(el); return; }
     if (k === 'casino') { renderCasinoHud(el); return; }
-    const how = { ferris: '観覧車の ゴンドラに すわって います。ドラッグで 見回せます（VR は 頭を うごかして）。1 周 すると 下で おります', boat: '連絡船の へさきの ベンチに すわって います。ドラッグで 見回せます（VR は 頭を うごかして）。横の 白い 波（航跡）・カモメ・水路の ブイが 見えます。むこうの 島に 着くと おります', ski: '← → で よける・▲を 押すと そのまま（Shift で 速く）。下まで すべると ゴール', climb: '▲で のぼる・▼で おりる。頂上から 島ぜんたいが 見えます', swim: '▲▼で 進む・◀▶で 向きを かえる。岸から 遠くへは 行けません', sun: 'パラソルの 下で ねころんでいます。ドラッグで 見回せます', cafe: '中の 席に すわって います。ドラッグで 見回せます', terrace: '外の テラス席に すわって います。ドラッグで 見回せます', plaza: '町の テラス席に すわって います。ドラッグで 見回せます' }[k];
-    el.innerHTML = '<span class="tag">あそぶ</span><h2>' + PLAY_NAME[k] + '</h2><div>' + how + '</div><div class="row"><button type="button" class="primary" id="h-endplay">' + (k === 'sun' ? 'おきる' : k === 'swim' ? '岸に あがる' : k === 'cafe' || k === 'terrace' ? 'お店を 出る' : k === 'plaza' ? '席を たつ' : k === 'boat' ? 'すぐ 着く' : k === 'ferris' ? 'おりる' : 'おわる') + '</button></div>';
-    $('h-endplay').onclick = endPlay;
+    const how = { ferris: '観覧車の ゴンドラに すわって います。ドラッグで 見回せます（VR は 頭を うごかして）。「写真を とる」で いま 見て いる 景色を とって ダウンロード できます。1 周 すると 下で おります', boat: '連絡船の へさきの ベンチに すわって います。ドラッグで 見回せます（VR は 頭を うごかして）。横の 白い 波（航跡）・カモメ・水路の ブイが 見えます。むこうの 島に 着くと おります', ski: '← → で よける・▲を 押すと そのまま（Shift で 速く）。下まで すべると ゴール', climb: '▲で のぼる・▼で おりる。頂上から 島ぜんたいが 見えます', swim: '▲▼で 進む・◀▶で 向きを かえる。岸から 遠くへは 行けません', sun: 'パラソルの 下で ねころんでいます。ドラッグで 見回せます', cafe: '中の 席に すわって います。ドラッグで 見回せます', terrace: '外の テラス席に すわって います。ドラッグで 見回せます', plaza: '町の テラス席に すわって います。ドラッグで 見回せます' }[k];
+    el.innerHTML = '<span class="tag">あそぶ</span><h2>' + PLAY_NAME[k] + '</h2><div>' + how + '</div><div class="row">' + (k === 'ferris' ? '<button type="button" class="primary" id="h-photo">📷 写真を とる</button>' + (photos.length ? '<button type="button" id="h-album">アルバム（' + photos.length + '）</button>' : '') : '') + '<button type="button"' + (k === 'ferris' ? '' : ' class="primary"') + ' id="h-endplay">' + (k === 'sun' ? 'おきる' : k === 'swim' ? '岸に あがる' : k === 'cafe' || k === 'terrace' ? 'お店を 出る' : k === 'plaza' ? '席を たつ' : k === 'boat' ? 'すぐ 着く' : k === 'ferris' ? 'おりる' : 'おわる') + '</button></div>';
+    $('h-endplay').onclick = endPlay; if ($('h-photo')) $('h-photo').onclick = () => shootPhoto('観覧車'); if ($('h-album')) $('h-album').onclick = openAlbum;
     return;
   }
   if (state.where === 'furn') {
@@ -12236,10 +12243,10 @@ function buildIsle() {
     [-0.75, 0.75].forEach((z) => { const sp = put(box(0.08, FERRIS.r, 0.08), '#e9ecef', Math.cos(a) * FERRIS.r / 2, Math.sin(a) * FERRIS.r / 2, z, wheel); sp.rotation.z = a - Math.PI / 2; }); // 骨は 2 まいの 輪の 面に（ゴンドラに かからない）
     const car = new THREE.Group(); car.position.set(Math.cos(a) * FERRIS.r, Math.sin(a) * FERRIS.r, 0); wheel.add(car);
     const c = GC[k % GC.length]; // ゴンドラ：ゆか・屋根・4 本の 柱・こしの 高さの かべ・向かいあう ベンチ（上は 窓で 外が 見える）
-    put(box(1.3, 0.06, 1.1), '#5a6470', 0, -1.6, 0, car); put(box(1.42, 0.08, 1.22), c, 0, -0.25, 0, car); put(box(0.06, 0.28, 0.06), '#c9ced6', 0, -0.1, 0, car);
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => put(box(0.06, 1.35, 0.06), c, sx * 0.62, -0.92, sz * 0.52, car));
+    put(box(1.3, 0.06, 1.1), '#5a6470', 0, -1.6, 0, car); put(box(1.42, 0.08, 1.22), c, 0, -0.07, 0, car); put(box(0.1, 0.1, 0.1), '#c9ced6', 0, -0.02, 0, car); // 屋根は つりさげの 軸の すぐ 下（中の 高さ 1.5 m。すわった 目の 上に 35 cm）
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => put(box(0.06, 1.53, 0.06), c, sx * 0.62, -0.835, sz * 0.52, car));
     [-1, 1].forEach((sd) => { put(box(1.3, 0.55, 0.04), c, 0, -1.32, sd * 0.53, car); put(box(0.04, 0.55, 1.1), c, sd * 0.63, -1.32, 0, car); put(box(1.1, 0.06, 0.3), '#8a6a46', 0, -1.18, sd * 0.36, car); });
-    const glass = put(box(1.26, 0.7, 1.06), '#bfe3f2', 0, -0.68, 0, car); glass.material = mat('#bfe3f2', { transparent: true, opacity: 0.18, roughness: 0.1, depthWrite: false }); // うすい ガラス
+    const glass = put(box(1.26, 0.92, 1.06), '#bfe3f2', 0, -0.58, 0, car); glass.material = mat('#bfe3f2', { transparent: true, opacity: 0.18, roughness: 0.1, depthWrite: false }); // うすい ガラス
     FERRIS.cars.push(car);
   }
   buildFerrisStation(fw, put);
@@ -12560,6 +12567,55 @@ function buildFerrisStation(fw, put) {
   pb.mesh.position.set(-1.25, 1.35, 0.02); kb.add(pb.mesh); kp(box(0.06, 1.3, 0.06), '#5a4a3a', -1.25, 0.65, -0.03);
 }
 // 観覧車に のる（お金モードは きっぷ 300 円。バッジモードは ごちそう）。いちばん 下の ゴンドラに のって 1 周
+// VR で 席に すわる とき：頭が 席の 真上に 来る ように rig を ずらす 量と 向き（yaw は 席の 正面）。align＝いま 見て いる 向きを 正面に そろえる
+function vrSeatOff(yaw, align) {
+  if (!renderer.xr.isPresenting) return { x: 0, z: 0, yaw };
+  const hy = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y; const ny = align || Math.abs(hy) > Math.PI / 4 ? yaw - hy : yaw;
+  const off = new THREE.Vector3(camera.position.x, 0, camera.position.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), ny);
+  return { x: off.x, z: off.z, yaw: ny };
+}
+// ---- 写真：いま 見て いる 景色を 1 まい とって、画像（JPEG）で ダウンロードする。とった 写真は アルバム（この 画面を とじるまで）に のこる
+//   画面の キャンバスでは なく、べつの 絵（1600×1200）に かきなおして とる（VR の 中でも 同じ しくみ。メニューの 板は うつさない）
+const photos = []; let photoRT = null; const photoCam = new THREE.PerspectiveCamera(62, 4 / 3, 0.05, 3000);
+function takePhoto(label) {
+  const PW = 1600; const PH = 1200;
+  if (!photoRT) { photoRT = new THREE.WebGLRenderTarget(PW, PH); photoRT.texture.encoding = renderer.outputEncoding; }
+  camera.updateMatrixWorld(true); camera.matrixWorld.decompose(photoCam.position, photoCam.quaternion, photoCam.scale); photoCam.scale.set(1, 1, 1); photoCam.updateMatrixWorld(true);
+  const hide = [vrMenu.mesh, whiteout].filter((m) => m.visible); hide.forEach((m) => { m.visible = false; });
+  const xrOn = renderer.xr.enabled; const prev = renderer.getRenderTarget(); const px = new Uint8Array(PW * PH * 4);
+  try { renderer.xr.enabled = false; renderer.setRenderTarget(photoRT); renderer.render(scene, photoCam); renderer.readRenderTargetPixels(photoRT, 0, 0, PW, PH, px); }
+  finally { renderer.setRenderTarget(prev); renderer.xr.enabled = xrOn; hide.forEach((m) => { m.visible = true; }); }
+  const cv = makeCanvas(PW, PH); const ctx = cv.getContext('2d'); const img = ctx.createImageData(PW, PH);
+  for (let y = 0; y < PH; y++) img.data.set(px.subarray((PH - 1 - y) * PW * 4, (PH - y) * PW * 4), y * PW * 4); // 上下を もどす
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+  ctx.putImageData(img, 0, 0);
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0'); const day = d.getFullYear() + '.' + p2(d.getMonth() + 1) + '.' + p2(d.getDate());
+  const cap = 'HOPE しごとタウン　' + label + '　' + day; ctx.font = '700 34px ' + FONT_BODY; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.strokeText(cap, PW - 28, PH - 22); ctx.fillStyle = '#ffffff'; ctx.fillText(cap, PW - 28, PH - 22);
+  const name = 'hope-photo-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + '.jpg';
+  return new Promise((ok) => cv.toBlob((blob) => { const url = URL.createObjectURL(blob); photos.push({ url, name }); if (photos.length > 24) URL.revokeObjectURL(photos.shift().url); ok({ url, name }); }, 'image/jpeg', 0.9));
+}
+function savePhoto(ph) { const a = document.createElement('a'); a.href = ph.url; a.download = ph.name; document.body.appendChild(a); a.click(); a.remove(); }
+// シャッター：画面は すぐ とる。VR は 板を 見て おすので、3 つ 数えて から（その あいだに 景色の 方を 向く）
+function shootPhoto(label) {
+  const go = () => {
+    try { takePhoto(label).then((ph) => { if (state.play && state.play.kind === 'ferris') state.play.shots++; savePhoto(ph); $('btn-album').hidden = false; playSfx('paper'); toast('写真を とりました（' + photos.length + 'まいめ）。ダウンロードに 入ります'); renderHud(); }); }
+    catch (e) { toast('写真を とれませんでした'); }
+    const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:.7;z-index:20;pointer-events:none;transition:opacity .35s'; document.body.appendChild(f); requestAnimationFrame(() => { f.style.opacity = '0'; }); setTimeout(() => f.remove(), 450); // フラッシュ
+  };
+  if (!renderer.xr.isPresenting) { go(); return; }
+  closeVrMenu(); toast('とりたい 方を 見て ください。3'); setTimeout(() => toast('2'), 1000); setTimeout(() => toast('1'), 2000); setTimeout(go, 3000);
+}
+function openAlbum() {
+  modal.dataset.closable = '1'; modalCard.classList.add('wide');
+  openModal('<h2>アルバム</h2><p>' + (photos.length ? 'とった 写真です（あたらしい 順）。写真を おすと もう一度 ダウンロード できます。この 画面を とじると（ブラウザを とじると）消えます。' : 'まだ 写真は ありません。観覧車に のって「写真を とる」を おして ください。') + '</p>' +
+    '<div class="album">' + photos.slice().reverse().map((ph, i) => '<button type="button" data-ph="' + (photos.length - 1 - i) + '"><img src="' + ph.url + '" alt="とった 写真 ' + (photos.length - i) + '"><small>ダウンロード</small></button>').join('') + '</div>' +
+    '<div class="row">' + (photos.length > 1 ? '<button type="button" id="al-all">ぜんぶ ダウンロード</button>' : '') + '<button type="button" id="al-close">とじる</button></div>',
+  (card) => {
+    card.querySelectorAll('[data-ph]').forEach((b) => { b.onclick = () => savePhoto(photos[Number(b.dataset.ph)]); });
+    if ($('al-all')) $('al-all').onclick = () => photos.forEach((ph, i) => setTimeout(() => savePhoto(ph), i * 350));
+    $('al-close').onclick = closeModal;
+  });
+}
 function rideFerris() {
   if (profile && profile.mode === 'money') {
     if (profile.money < FERRIS_PRICE) { toast('お金が たりません（観覧車 ' + yen(FERRIS_PRICE) + '）'); return; }
@@ -12568,16 +12624,17 @@ function rideFerris() {
   leaveForPlay();
   const v = new THREE.Vector3(); let car = FERRIS.cars[0]; let lo = Infinity;
   FERRIS.wheel.parent.updateMatrixWorld(true); FERRIS.cars.forEach((c) => { c.getWorldPosition(v); if (v.y < lo) { lo = v.y; car = c; } });
-  state.where = 'play'; state.play = { kind: 'ferris', car, a0: FERRIS.ang, half: false };
+  state.where = 'play'; state.play = { kind: 'ferris', car, a0: FERRIS.ang, half: false, off: vrSeatOff(Math.PI), shots: 0 };
   look.yaw = 0; look.pitch = 0.05; ferrisRide(state.play, performance.now()); renderHud();
 }
 const ferrisTmp = new THREE.Vector3();
 function ferrisRide(pl, now) { // ゴンドラの おくの ベンチに すわって 南（島と 競馬場の 方）を 見る
   FERRIS.wheel.updateMatrixWorld(true); pl.car.localToWorld(ferrisTmp.set(0, 0, -0.36)); // 輪から 計算しなおす（ゴンドラだけだと 輪の 回転が 1 フレーム おくれて ガクガク する）
-  rig.position.set(ferrisTmp.x, ferrisTmp.y - 2.03, ferrisTmp.z); rig.rotation.y = Math.PI;
+  const o = pl.off || { x: 0, z: 0, yaw: Math.PI }; // VR：部屋の まん中から ずれて 立って いても、頭が ベンチの 上に 来る ように ずらす（vrSeatOff）
+  rig.position.set(ferrisTmp.x - o.x, ferrisTmp.y - 2.03, ferrisTmp.z - o.z); rig.rotation.y = o.yaw;
   const turned = FERRIS.ang - pl.a0;
   if (!pl.half && turned > Math.PI) { pl.half = true; toast('てっぺんを すぎました。島が ぜんぶ 見えます'); }
-  if (turned >= TAU) { toast('1 周 しました。おつかれさまでした'); endPlay(); }
+  if (turned >= TAU) { const n = pl.shots; toast('1 周 しました。おつかれさまでした'); endPlay(); if (n) { if (renderer.xr.isPresenting) toast('写真を ' + n + 'まい とりました。メニューの「写真」で 見られます'); else setTimeout(openAlbum, 700); } }
 }
 function ferrisOff() { const o = ferrisExit(); startWalk(o.pos, o.yaw); }
 // 居場所の ポスターなどから：フェリー乗り場の 連絡船のりばへ（きっぷを 買って 乗るのは そこで）
@@ -14052,6 +14109,7 @@ function openPlayList(free) {
 }
 $('btn-work').addEventListener('click', () => openJobList());
 $('btn-recenter').addEventListener('click', vrRecenter);
+$('btn-album').addEventListener('click', openAlbum);
 $('instr').addEventListener('click', (e) => { if (e.target.closest('#h-gohome')) homeFromBooth(); }); // お店の カードの「家に 戻る」（どの 場面の カードでも 同じ）
 $('btn-rehab').addEventListener('click', rehabChipGo);
 $('btn-free').addEventListener('click', () => openPlayList(true));
