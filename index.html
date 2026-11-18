@@ -12592,9 +12592,21 @@ function takePhoto(label) {
   const d = new Date(); const p2 = (n) => String(n).padStart(2, '0'); const day = d.getFullYear() + '.' + p2(d.getMonth() + 1) + '.' + p2(d.getDate());
   const cap = 'HOPE しごとタウン　' + label + '　' + day; ctx.font = '700 34px ' + FONT_BODY; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.strokeText(cap, PW - 28, PH - 22); ctx.fillStyle = '#ffffff'; ctx.fillText(cap, PW - 28, PH - 22);
   const name = 'hope-photo-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + '.jpg';
-  return new Promise((ok) => cv.toBlob((blob) => { const url = URL.createObjectURL(blob); photos.push({ url, name }); if (photos.length > 24) URL.revokeObjectURL(photos.shift().url); ok({ url, name }); }, 'image/jpeg', 0.9));
+  return new Promise((ok) => cv.toBlob((blob) => { const url = URL.createObjectURL(blob); photos.push({ url, name, blob }); if (photos.length > 24) URL.revokeObjectURL(photos.shift().url); ok({ url, name }); }, 'image/jpeg', 0.9));
 }
-function savePhoto(ph) { const a = document.createElement('a'); a.href = ph.url; a.download = ph.name; document.body.appendChild(a); a.click(); a.remove(); }
+// 保存：ふつうの ページ（GitHub Pages）は そのまま ダウンロード。claude.ai の アーティファクトの 中では ページから 直接 ダウンロード できないので、
+//   用意された 保存の しくみ（downloads）で たのむ（見て いる 人に 確認が 出る。ことわられたら アルバムに のこる）
+let dlCap; // undefined＝まだ 聞いて いない、null＝使えない
+async function savePhoto(ph) {
+  if (window.claude && typeof window.claude.use === 'function') {
+    if (dlCap === undefined) { try { dlCap = await window.claude.use('downloads'); } catch (e) { dlCap = null; } }
+    if (dlCap) {
+      try { await dlCap.save({ filename: ph.name, data: ph.blob }); return true; }
+      catch (e) { const c = e && e.code; toast(c === 'declined' ? '保存は しませんでした（写真は アルバムに のこって います）' : c === 'rate_limited' ? 'すこし まってから アルバムで もう一度 保存して ください' : 'ここでは 保存できません（写真は アルバムに のこって います）'); return false; }
+    }
+  }
+  const a = document.createElement('a'); a.href = ph.url; a.download = ph.name; document.body.appendChild(a); a.click(); a.remove(); return true;
+}
 // シャッター：画面は すぐ とる。VR は 板を 見て おすので、3 つ 数えて から（その あいだに 景色の 方を 向く）
 function shootPhoto(label) {
   const go = () => {
@@ -12612,7 +12624,7 @@ function openAlbum() {
     '<div class="row">' + (photos.length > 1 ? '<button type="button" id="al-all">ぜんぶ ダウンロード</button>' : '') + '<button type="button" id="al-close">とじる</button></div>',
   (card) => {
     card.querySelectorAll('[data-ph]').forEach((b) => { b.onclick = () => savePhoto(photos[Number(b.dataset.ph)]); });
-    if ($('al-all')) $('al-all').onclick = () => photos.forEach((ph, i) => setTimeout(() => savePhoto(ph), i * 350));
+    if ($('al-all')) $('al-all').onclick = async () => { for (const ph of photos.slice()) { if (!(await savePhoto(ph))) break; await new Promise((r) => setTimeout(r, 350)); } }; // 1 まいずつ 順に（確認が 出る ところでは 1 つずつ）
     $('al-close').onclick = closeModal;
   });
 }
