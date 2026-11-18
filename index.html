@@ -235,7 +235,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 /* 家の 左下の カード：たてに 5 つ */
 .home-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
 .home-menu button { text-align: left; padding: 8px 12px; }
-.home-menu #h-up { grid-column: 1 / -1; }
+.home-menu #h-out { grid-column: 1 / -1; } /* 建てかえと 引っ越しは 横に ならべる */
 .home-menu button small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-soft); }
 .home-menu button.primary small { color: inherit; }
 /* 本（遊びの書・バッジ帳）：表紙の 色の ふちの 中に、左右 2 ページの 紙。紙の 色は 明るい まま（暗い 画面でも 本は 本の 色） */
@@ -6855,7 +6855,7 @@ function startRegister(b, def) {
 
 // ピッキング（物流センター）：左に 注文票、まん中に 段ボール箱、手前に 品物の 箱を ならべる。
 //   ひろった 品物は 段ボール箱の 中に 入り、注文票に チェックが つく。
-const PICK_BOX = { x: -0.25, z: 2.42, w: 0.66, h: 0.17, d: 0.46 }; // 店員は +z を 向くので、+x が 店員の 左
+const PICK_BOX = { x: -0.25, z: 2.35, w: 0.66, h: 0.17, d: 0.42 }; // 店員は +z を 向くので、+x が 店員の 左
 function startPicking(b, def) {
   const W = b.workArea; const slots = [];
   const slipDef = def.slip || { title: '注文票', color: '#2f7d6d' };
@@ -6898,13 +6898,13 @@ function startPicking(b, def) {
     const s2 = part(crate, box(bw * 0.4, 0.015, bd), '#d1a877', bx + sd * (bw / 2 + 0.07), 0.9 + bh + 0.06, bz); s2.rotation.z = sd * 0.9; // 左右の ふた
   });
   // 品物（手前に 1 列。ひとつずつ 名前の 書いた 箱に 入っている）
-  const n = def.items.length; const span = 2.0;
+  const n = def.items.length; const span = 1.7; // 品物の 列は 台の 手前の はしに よせて、はばも せまく（VR で 手が とどく）
   def.items.forEach((spec, idx) => {
     const x = -span / 2 + (idx + 0.5) * (span / n);
-    const holder = new THREE.Group(); holder.position.set(x, 0.9, 2.02); holder.rotation.y = Math.PI; W.add(holder);
+    const holder = new THREE.Group(); holder.position.set(x, 0.9, 1.98); holder.rotation.y = Math.PI; W.add(holder);
     const grp = new THREE.Group(); holder.add(grp);
     const bin = new THREE.Group(); grp.add(bin);
-    const BW = Math.min(0.36, span / n - 0.06); const BH = 0.045; const BD = 0.26; // 箱は 浅く（中の 品物が 店員から 見える）
+    const BW = Math.min(0.36, span / n - 0.04); const BH = 0.045; const BD = 0.24; // 箱は 浅く（中の 品物が 店員から 見える）
     part(bin, box(BW, 0.015, BD), '#d6b48a', 0, 0.008, 0);
     [-1, 1].forEach((sd) => { part(bin, box(BW, BH, 0.015), '#c49a6c', 0, BH / 2, sd * BD / 2); part(bin, box(0.015, BH, BD), '#c49a6c', sd * BW / 2, BH / 2, 0); });
     const plate = new Board(BW * 0.92, 0.1, 900);
@@ -6926,7 +6926,7 @@ function startPicking(b, def) {
   }
   state.round = { def, slots, pos: 0, lastActionAt: performance.now(), hintShown: false, mistakeThisRound: false, paintSlip, inBox: 0, crate,
     ngText: (slot) => (slot.key === 'お客さま' ? 'さきに ' + slipDef.title + 'の ' + (slipDef.what || '持ち物') + 'を そろえよう' : def.handTo ? slipDef.title + 'を たしかめよう' : null) };
-  state.feedback = renderer.xr.isPresenting ? { text: '品物を トリガーで にぎって、箱の 上で はなします', kind: 'ok' } : { text: '', kind: '' };
+  state.feedback = renderer.xr.isPresenting ? { text: '品物を トリガーで にぎって、箱の 上で（または 箱を ゆびさして）はなします', kind: 'ok' } : { text: '', kind: '' };
   drawWorkBoard();
   renderHud();
   if (state.withSupport) speak(def.title + '。');
@@ -8726,14 +8726,21 @@ function vrPickGrab(c) {
   }
   return true;
 }
+// 箱を ゆびさして いるか（手が とどかなくても、箱を ゆびさして はなせば 入る）
+function vrPickAim(c, r) {
+  tempMatrix.identity().extractRotation(c.matrixWorld);
+  raycaster.camera = camera; raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld); raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+  const ms = []; r.crate.traverse((m) => { if (m.isMesh && m !== r.boxRing) ms.push(m); });
+  const h = raycaster.intersectObjects(ms, false)[0]; return !!h && h.distance < 2.5;
+}
 function vrPickRelease(c) {
   const h = vrHeld; if (!h || h.ctrl !== c) return;
   vrHeld = null; const r = h.r; const slot = h.slot; const it = slot.item;
   if (state.round !== r || state.phase !== 'work') { vrPickPutBack(h); return; }
   const p = state.booth.workArea.worldToLocal(it.getWorldPosition(new THREE.Vector3())); const B = PICK_BOX;
-  const over = Math.abs(p.x - B.x) < B.w / 2 + 0.15 && Math.abs(p.z - B.z) < B.d / 2 + 0.15 && p.y > 0.8 && p.y < 1.7;
+  const over = (Math.abs(p.x - B.x) < B.w / 2 + 0.15 && Math.abs(p.z - B.z) < B.d / 2 + 0.15 && p.y > 0.8 && p.y < 1.7) || vrPickAim(c, r);
   if (r.boxRing) r.boxRing.visible = false;
-  if (!over) { vrPickPutBack(h); state.feedback = { text: '箱の 上で はなすと 入ります', kind: 'ng' }; if (state.withSupport) speak('箱の 上で はなすと 入ります。'); drawWorkBoard(); renderHud(); return; }
+  if (!over) { vrPickPutBack(h); state.feedback = { text: '箱の 上で はなすか、箱を ゆびさして はなすと 入ります', kind: 'ng' }; if (state.withSupport) speak('箱の 上で はなすと 入ります。'); drawWorkBoard(); renderHud(); return; }
   // 箱の 中へ（ならべる 場所は いままでと 同じ）
   const k = r.inBox++; r.crate.attach(it); it.rotation.set(0, Math.PI, 0); it.traverse((o) => { delete o.userData.slotIndex; });
   anims.push({ kind: 'box', obj: it, from: it.position.clone(), to: new THREE.Vector3(B.x - 0.18 + (k % 3) * 0.18, 0.93, B.z + (k >= 3 ? 0.1 : -0.06)), t0: performance.now() });
@@ -8757,7 +8764,7 @@ function stepVrPick() {
   const r = h.r; const B = PICK_BOX;
   if (!r.boxRing) { r.boxRing = makeGlowRing(); r.boxRing.scale.set(B.w / 0.3 * 1.1, B.d / 0.3 * 1.1, 1); /* 輪は ねかせて あるので 横（x）と おく行き（y） */ r.boxRing.position.set(B.x, 0.93 + B.h, B.z); r.crate.add(r.boxRing); }
   const p = state.booth.workArea.worldToLocal(h.slot.item.getWorldPosition(new THREE.Vector3()));
-  r.boxRing.visible = Math.abs(p.x - B.x) < B.w / 2 + 0.15 && Math.abs(p.z - B.z) < B.d / 2 + 0.15 && p.y > 0.8 && p.y < 1.7;
+  r.boxRing.visible = (Math.abs(p.x - B.x) < B.w / 2 + 0.15 && Math.abs(p.z - B.z) < B.d / 2 + 0.15 && p.y > 0.8 && p.y < 1.7) || vrPickAim(h.ctrl, r);
 }
 
 // ---- 介護施設の 配膳を VR で：おぜんを トリガーで にぎって 持ち、左スティックで 歩いて、名札の 席の 前で はなして 置く。
@@ -8924,7 +8931,8 @@ const vrHands = [0, 1].map((i) => {
   const c = renderer.xr.getController(i); const grip = renderer.xr.getControllerGrip(i);
   const hand = handMesh('#e8c4a8'); hand.rotation.z = Math.PI / 2; hand.visible = false; grip.add(hand); // てのひらを たてに（親指が 上）
   hand.traverse((o) => { if (o.isMesh) o.material = vrArmMat.skin; });
-  const fa = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.033, VR_FOREARM, 14), vrArmMat.skin); // 前腕（手首が 細い）
+  const fa = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, VR_FOREARM, 14), vrArmMat.sleeve); // 前腕（長そで。手首まで 服の 色）
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.022, 14), vrArmMat.sleeve); cuff.position.y = VR_FOREARM / 2 - 0.011; fa.add(cuff); // そで口
   fa.rotation.x = -Math.PI / 2; fa.position.z = VR_WRIST_Z + VR_FOREARM / 2; fa.visible = false; grip.add(fa); // 細い はし（手首）が 手の ほう（-z）
   const ua = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 1, 14), vrArmMat.sleeve); ua.visible = false; ua.frustumCulled = false; scene.add(ua); // 二の腕（そで）。長さは まいかい かえる
   const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), vrArmMat.sleeve); elbow.visible = false; scene.add(elbow);
@@ -9024,7 +9032,7 @@ function stepVrHands(dt) {
 // ---- VR の 距離：お店の 立ち位置は 画面で 台と モニターが 見える ように 少し はなれて いる（台の 品物まで 1.4 m ほど）。
 //   VR では 手が とどかないので、作業が はじまって 動きおわったら、目の 前の いちばん 近い 品物が 0.6 m に なる ところまで 前へ 出る。
 //   自分で 歩いて 動く 作業（モップ・配膳）や、自分で 立ち位置を きめて いる カフェは そのまま。
-const VR_REACH = { want: 0.6, desk: 0.45, min: 0.75, max: 2.2, cap: 1.1, side: 1.0 };
+const VR_REACH = { want: 0.6, desk: 0.45, pick: 0.36, min: 0.75, max: 2.2, cap: 1.1, side: 1.0 }; // pick：ピッキングは 品物の おくの 箱にも 手を のばすので さらに 近く
 const VR_REACH_SKIP = ['care', 'cafe', 'mop', 'snow', 'wipe'];
 function vrReachShift() {
   const head = camera.getWorldPosition(new THREE.Vector3()); const fwd = camera.getWorldDirection(new THREE.Vector3()); fwd.y = 0;
@@ -9038,7 +9046,7 @@ function vrReachShift() {
     if (f > 0.05 && f < VR_REACH.max && side < VR_REACH.side) dmin = Math.min(dmin, f);
   });
   if (dmin === Infinity || dmin < VR_REACH.min) return null;
-  const want = vrEye.mode === 'desk' ? VR_REACH.desk : VR_REACH.want; // すわって 机で 使う ときは 近め（ひじを 机に のせた まま とどく）
+  const want = state.round && state.round.def.layout === 'picking' ? VR_REACH.pick : vrEye.mode === 'desk' ? VR_REACH.desk : VR_REACH.want; // すわって 机で 使う ときは 近め（ひじを 机に のせた まま とどく）
   return { fwd, d: Math.min(VR_REACH.cap, dmin - want), near: dmin };
 }
 function stepVrReach() {
@@ -9472,8 +9480,8 @@ function renderHud() {
       // 家の 中で できる こと は 5 つだけ：建てかえ・引っ越し・バッジ帳・遊びの書・外に出る（キャラメイクは 設定、島ぜんたいは MAP）
       (() => { const L = nextHome();
         if (L && home.upAsk) return '<div class="tag" style="margin-top:8px">' + esc(L.name) + 'に 建てかえますか？（' + homeCost(L) + '）</div><div class="row" style="margin-top:2px"><button type="button" class="primary" id="h-up-yes">建てかえる</button><button type="button" id="h-up-no">やめる</button></div>';
-        return '<div class="home-menu"><button type="button" id="h-up"' + (L && homeCan(L) ? '' : ' aria-disabled="true" style="opacity:0.6"') + '>家の 建てかえ<small>' + (L ? esc(L.name) + 'へ（' + homeCost(L) + '）' : 'いちばん 大きな 家です') + '</small></button>' +
-          '<button type="button" id="h-move">引っ越し</button><button type="button" id="h-badges">バッジ帳</button><button type="button" id="h-play">遊びの書</button><button type="button" class="primary" id="h-out">外に出る</button></div>'; })();
+        return '<div class="home-menu"><button type="button" id="h-up" data-vrm-half' + (L && homeCan(L) ? '' : ' aria-disabled="true" style="opacity:0.6"') + '>家の 建てかえ<small>' + (L ? esc(L.name) + 'へ（' + homeCost(L) + '）' : 'いちばん 大きな 家です') + '</small></button>' +
+          '<button type="button" id="h-move" data-vrm-half>引っ越し</button><button type="button" id="h-badges">バッジ帳</button><button type="button" id="h-play">遊びの書</button><button type="button" class="primary" id="h-out">外に出る</button></div>'; })();
     if ($('h-out')) { $('h-out').onclick = exitHome; $('h-badges').onclick = () => openBadgeBook(); $('h-play').onclick = openPlayBook; $('h-move').onclick = () => openAreaPicker(false); }
     if ($('h-up')) $('h-up').onclick = askUpgrade; if ($('h-up-yes')) $('h-up-yes').onclick = upgradeHome; if ($('h-up-no')) $('h-up-no').onclick = cancelUpgrade;
     return;
@@ -13093,7 +13101,7 @@ function openAreaPicker(first) {
   modal.dataset.closable = first ? '0' : '1';
   const keys = Object.keys(HOME_SITES);
   let sel = profile.home && HOME_SITES[profile.home] ? profile.home : keys[0];
-  openModal('<h2>' + (first ? 'どこに 家を つくりますか' : '引っ越し') + '</h2><p>' + (first ? '地図の 番号か 下の 一覧を えらぶと、まわりの お店が 見えます。家は いつでも 引っ越せます。' : 'いまの 家の 家具・バッジは そのまま 運びます。') + '</p>' +
+  openModal('<h2>' + (first ? 'どこに 家を つくりますか' : '引っ越し') + '</h2><p>' + (first ? (renderer.xr.isPresenting ? '地図の 番号を 見て、下の 一覧から えらぶと そこに 家を つくります。家は いつでも 引っ越せます。' : '地図の 番号か 下の 一覧を えらぶと、まわりの お店が 見えます。家は いつでも 引っ越せます。') : 'いまの 家の 家具・バッジは そのまま 運びます。') + '</p>' +
     '<canvas class="area-map" id="ap-map" role="img" aria-label="島の 地図。番号の 場所を タップすると その 地域を えらびます"></canvas>' +
     '<p class="area-desc" id="ap-desc" aria-live="polite"></p>' +
     '<div class="pick-list area-list">' + keys.map((k, i) => '<button type="button" data-area="' + k + '" aria-pressed="false"><span class="area-no">' + (i + 1) + '</span><span><b>' + esc(HOME_SITES[k].name) + '</b><small>' + esc(HOME_SITES[k].note) + '</small></span></button>').join('') + '</div>' +
@@ -13146,7 +13154,7 @@ function openAreaPicker(first) {
       $('ap-ok').textContent = profile.home === k ? 'いまの 家の まま' : first ? HOME_SITES[k].name + 'に 家を つくる' : HOME_SITES[k].name + 'に 引っ越す';
       draw();
     };
-    card.querySelectorAll('[data-area]').forEach((btn) => { btn.onclick = () => select(btn.dataset.area); });
+    card.querySelectorAll('[data-area]').forEach((btn) => { btn.onclick = () => { select(btn.dataset.area); if (first && renderer.xr.isPresenting) $('ap-ok').click(); }; }); // VR で 最初に えらぶ ときは、おしたら そのまま 決まる
     cv.addEventListener('click', (e) => {
       const r = cv.getBoundingClientRect();
       const mx = (e.clientX - r.left) / r.width * MM.w + MM.x0; const my = (e.clientY - r.top) / r.height * MM.h + MM.y0;
@@ -13392,7 +13400,7 @@ const vrMenu = (() => {
   const c = makeCanvas(VRM_W, VRM_H); const tex = new THREE.CanvasTexture(c);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 1.3), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false }));
   mesh.renderOrder = 9990; mesh.visible = false; mesh.frustumCulled = false; rig.add(mesh);
-  return { c, ctx: c.getContext('2d'), tex, mesh, tab: 'now', scroll: 0, maxScroll: 0, regions: [], hover: -1, dirty: true, drawnAt: 0, wasModal: false, btnPrev: {} };
+  return { c, ctx: c.getContext('2d'), tex, mesh, tab: 'now', scroll: 0, maxScroll: 0, regions: [], hover: -1, dirty: true, drawnAt: 0, wasModal: false, btnPrev: {}, hist: [], sx: 1, bookT0: 0 };
 })();
 const VRM_TABS = [['now', 'HOME'], ['go', 'MAP'], ['menu', 'メニュー'], ['settings', '設定']]; // 設定は メニューと 分ける（えらぶと 設定の カードが ひらく）
 const vrmVisible = (el) => !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
@@ -13408,8 +13416,12 @@ function vrmCollect(root, out) {
     if (node.nodeType === 3) { if (node.textContent.trim()) inline.push(node.textContent); return; }
     if (node.nodeType !== 1 || !vrmVisible(node)) return;
     const tag = node.tagName;
+    if (tag === 'CANVAS' && node.classList.contains('area-map') && node.width > 0) { flush(); out.push({ t: 'img', el: node }); return; } // 家の 場所えらびの 地図は 板にも 描く
+    if (node.classList.contains('book-no')) return;
+    if (node.classList.contains('book-badge')) { flush(); const i = node.querySelector('i'); out.push({ t: 'badge', dot: i.style.backgroundColor, ring: i.style.borderColor, mark: vrmText(i.textContent), text: vrmText(node.querySelector('b').textContent), sub: vrmText(node.querySelector('small').textContent) }); return; } // バッジ帳の 1 行（まるい バッジ・お店・つぎの めやす）
     if (/^(SCRIPT|STYLE|CANVAS|TEXTAREA|SVG|svg)$/.test(tag) || node.classList.contains('brand') || node.classList.contains('spacer') || node.classList.contains('chip-head')) return;
-    if (tag === 'BUTTON') { flush(); out.push({ t: 'btn', el: node, text: ownText(node) || vrmText(node.textContent) || node.getAttribute('aria-label') || node.title || '', sub: subText(node), dot: dotColor(node), primary: node.classList.contains('primary'), on: node.getAttribute('aria-current') === 'true' || node.getAttribute('aria-pressed') === 'true', off: node.disabled }); return; }
+    if (tag === 'BUTTON') { flush(); const bEl = ownText(node) ? null : node.querySelector('b'); const no = bEl && node.querySelector('.area-no'); const sm = bEl && node.querySelector('small'); // 一覧の ボタン（<b>名前</b><small>説明</small>）は 名前と 説明に 分ける
+      out.push({ t: 'btn', el: node, text: bEl ? (no ? vrmText(no.textContent) + '　' : '') + vrmText(bEl.textContent) : ownText(node) || vrmText(node.textContent) || node.getAttribute('aria-label') || node.title || '', sub: bEl ? vrmText(sm ? sm.textContent : '') : subText(node), dot: dotColor(node), half: node.dataset.vrmHalf !== undefined, primary: node.classList.contains('primary'), on: node.getAttribute('aria-current') === 'true' || node.getAttribute('aria-pressed') === 'true', off: node.disabled }); return; }
     const box = tag === 'LABEL' && node.querySelector('input[type="radio"], input[type="checkbox"]');
     if (box || (tag === 'INPUT' && /^(radio|checkbox)$/.test(node.type))) { flush(); const inp = box || node; out.push({ t: 'btn', el: inp, toggle: true, text: ownText(node), sub: subText(node), on: inp.checked, off: inp.disabled }); return; }
     if (tag === 'INPUT' || tag === 'SELECT') { flush(); out.push({ t: 'input', text: node.value, ph: node.placeholder }); return; }
@@ -13448,12 +13460,24 @@ function vrmWrap(ctx, text, w) {
   return lines;
 }
 function drawVrMenu() {
-  const { ctx } = vrMenu; const W = VRM_W; const H = VRM_H; const pad = 40; const inner = W - pad * 2;
-  const modalOpen = !modal.hidden;
+  const { ctx } = vrMenu; const modalOpen = !modal.hidden;
+  // 本（遊びの書・バッジ帳）は 横長の 見開きで 出す：板を 横に ひろげ（VRM_BOOK 倍）、その ぶん 横に ちぢめて 描く（字は つぶれない）
+  const book = modalOpen && modalCard.classList.contains('book'); const sx = book ? VRM_BOOK : 1;
+  if (sx !== vrMenu.sx) { vrMenu.sx = sx; vrMenu.bookT0 = book ? performance.now() : 0; }
+  const W = VRM_W * sx; const H = VRM_H; const pad = 40; const inner = W - pad * 2;
   vrMenu.regions = []; vrMenu.dirty = false; vrMenu.drawnAt = performance.now();
+  ctx.setTransform(1 / sx, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(250,250,246,0.97)'; roundRect(ctx, 0, 0, W, H, 40); ctx.fill();
-  ctx.lineWidth = 6; ctx.strokeStyle = '#e0662f'; roundRect(ctx, 3, 3, W - 6, H - 6, 38); ctx.stroke();
+  const cover = book ? (modalCard.style.getPropertyValue('--cover') || '#6b4a2e') : '';
+  if (book) {
+    ctx.fillStyle = cover; roundRect(ctx, 0, 0, W, H, 44); ctx.fill();
+    ctx.fillStyle = '#fbf6e9'; roundRect(ctx, 26, VRM_TOP - 4, W - 52, H - VRM_TOP - VRM_FOOT + 8, 14); ctx.fill();
+    const sp = ctx.createLinearGradient(W / 2 - 34, 0, W / 2 + 34, 0); sp.addColorStop(0, 'rgba(60,40,20,0)'); sp.addColorStop(0.5, 'rgba(60,40,20,0.3)'); sp.addColorStop(1, 'rgba(60,40,20,0)');
+    ctx.fillStyle = sp; ctx.fillRect(W / 2 - 34, VRM_TOP - 4, 68, H - VRM_TOP - VRM_FOOT + 8); // とじ目
+  } else {
+    ctx.fillStyle = 'rgba(250,250,246,0.97)'; roundRect(ctx, 0, 0, W, H, 40); ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = '#e0662f'; roundRect(ctx, 3, 3, W - 6, H - 6, 38); ctx.stroke();
+  }
   ctx.textBaseline = 'middle';
   const region = (x, y, w, h, act, data) => { vrMenu.regions.push({ x, y, w, h, act, data }); return vrMenu.regions.length - 1; };
   const btnBox = (x, y, w, h, opt) => {
@@ -13464,17 +13488,51 @@ function drawVrMenu() {
     ctx.lineWidth = hov ? 6 : 3; ctx.strokeStyle = hov ? '#ffb000' : opt.on ? '#d9a400' : '#c9d2c7'; roundRect(ctx, x, y, w, h, 18); ctx.stroke();
   };
   // 上：タブ（カードが 出て いる ときは カードの 名前）と「とじる」
-  ctx.font = '700 40px ' + FONT_BODY; ctx.textAlign = 'center';
-  if (modalOpen) { ctx.fillStyle = '#1f2a33'; ctx.textAlign = 'left'; ctx.fillText('カード（トリガーで えらぶ）', pad, 62); ctx.textAlign = 'center'; }
-  else VRM_TABS.forEach(([k, name], i) => { const x = pad + i * 184; btnBox(x, 22, 174, 80, { act: 'tab', data: k, on: vrMenu.tab === k }); ctx.fillStyle = '#1f2a33'; ctx.fillText(name, x + 87, 64); });
-  btnBox(W - pad - 200, 22, 200, 80, { act: 'close' }); ctx.fillStyle = '#1f2a33'; ctx.fillText('× とじる', W - pad - 100, 64);
+  ctx.font = '700 34px ' + FONT_BODY; ctx.textAlign = 'center';
+  if (book) { const hd = modalCard.querySelector('.book-head'); ctx.textAlign = 'left'; ctx.fillStyle = '#fffaf0'; ctx.font = '700 48px ' + FONT_DISPLAY; const t = vrmText(hd && hd.querySelector('h2') ? hd.querySelector('h2').textContent : ''); ctx.fillText(t, pad, 62);
+    ctx.font = '400 30px ' + FONT_BODY; ctx.fillText(vrmText(hd && hd.querySelector('span') ? hd.querySelector('span').textContent : ''), pad + ctx.measureText(t).width * 48 / 30 + 40, 66); ctx.font = '700 34px ' + FONT_BODY; ctx.textAlign = 'center'; }
+  else if (modalOpen) { ctx.fillStyle = '#1f2a33'; ctx.textAlign = 'left'; ctx.fillText('カード（トリガーで えらぶ）', pad, 62); ctx.textAlign = 'center'; }
+  else VRM_TABS.forEach(([k, name], i) => { const x = pad + i * 158; btnBox(x, 22, 150, 80, { act: 'tab', data: k, on: vrMenu.tab === k }); ctx.fillStyle = '#1f2a33'; ctx.fillText(name, x + 75, 64); });
+  // 右上：「戻る」と「とじる」
+  btnBox(W - pad - 308, 22, 140, 80, { act: 'back' }); ctx.fillStyle = '#1f2a33'; ctx.fillText('◀ 戻る', W - pad - 238, 64);
+  btnBox(W - pad - 156, 22, 156, 80, { act: 'close' }); ctx.fillStyle = '#1f2a33'; ctx.fillText('× とじる', W - pad - 78, 64);
   // なかみ
-  const items = vrmItems(); const top = VRM_TOP + 10; const bottom = H - VRM_FOOT;
+  const top = VRM_TOP + 10; const bottom = H - VRM_FOOT;
   ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, bottom - top); ctx.clip();
+  const vis = (yy, hh) => yy + hh > top && yy < bottom;
+  // 部品の 列を、左はし pad・はば inner の 中に 上から ならべる（本は 左右の ページごとに 呼ぶ）。もどり値は 下の はし
+  const flow = (items, pad, inner) => {
   let y = top + 10 - vrMenu.scroll; let x = pad; let rowH = 0;
   const newRow = () => { if (x > pad) { y += rowH + 14; x = pad; rowH = 0; } };
-  const vis = (yy, hh) => yy + hh > top && yy < bottom;
   items.forEach((it) => {
+    if (it.t === 'img') { // 地図（はば いっぱい）
+      newRow(); const h = Math.round(inner * it.el.height / it.el.width);
+      if (vis(y, h)) { try { ctx.drawImage(it.el, pad, y, inner, h); } catch (e) { /* 描けなくても 続ける */ } ctx.strokeStyle = '#c9d2c7'; ctx.lineWidth = 3; ctx.strokeRect(pad, y, inner, h); }
+      y += h + 16; return;
+    }
+    if (it.t === 'badge') {
+      newRow(); const h = 104;
+      if (vis(y, h)) {
+        ctx.beginPath(); ctx.arc(pad + 44, y + 48, 34, 0, Math.PI * 2); ctx.fillStyle = it.dot; ctx.fill(); ctx.lineWidth = 10; ctx.strokeStyle = it.ring; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = '700 30px ' + FONT_DISPLAY; ctx.fillText(it.mark, pad + 44, y + 50);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#2b2420'; ctx.font = '700 36px ' + FONT_BODY; ctx.fillText(it.text, pad + 100, y + 30);
+        ctx.fillStyle = '#6b5f52'; ctx.font = '400 26px ' + FONT_BODY; ctx.fillText(vrmWrap(ctx, it.sub, inner - 100)[0] || '', pad + 100, y + 72);
+        ctx.strokeStyle = '#d9cdb4'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(pad, y + h - 4); ctx.lineTo(pad + inner, y + h - 4); ctx.stroke(); ctx.setLineDash([]);
+      }
+      y += h + 6; return;
+    }
+    if (it.half) { // 半分の はば（2 つ 横に ならぶ。説明つき）
+      const w = (inner - 14) / 2; ctx.textAlign = 'left';
+      ctx.font = '400 28px ' + FONT_BODY; const subs = it.sub ? vrmWrap(ctx, it.sub, w - 56).slice(0, 2) : [];
+      ctx.font = '700 36px ' + FONT_BODY; const lines = vrmWrap(ctx, it.text, w - 56).slice(0, 2); const h = 34 + lines.length * 46 + Math.max(1, subs.length) * 36;
+      if (x + w > pad + inner + 1) newRow();
+      if (vis(y, h)) {
+        btnBox(x, y, w, h, { act: 'click', data: it, on: it.on, primary: it.primary, off: it.off });
+        ctx.fillStyle = it.off ? '#9aa39e' : '#1f2a33'; let ly = y + 17 + 23; lines.forEach((ln) => { ctx.fillText(ln, x + 28, ly); ly += 46; });
+        ctx.font = '400 28px ' + FONT_BODY; ctx.fillStyle = '#55626d'; subs.forEach((ln) => { ctx.fillText(ln, x + 28, ly - 6); ly += 36; });
+      } else region(x, y, w, h, null);
+      x += w + 14; rowH = Math.max(rowH, h); return;
+    }
     if (it.t === 'head' || it.t === 'text' || it.t === 'input') {
       newRow();
       const size = it.t === 'head' ? 46 : it.small ? 30 : 36; ctx.font = (it.t === 'head' ? '700 ' : '400 ') + size + 'px ' + FONT_BODY; ctx.textAlign = 'left';
@@ -13517,16 +13575,34 @@ function drawVrMenu() {
     x += w + 14; rowH = Math.max(rowH, h);
   });
   newRow();
+  return y;
+  };
+  let y;
+  if (book) { // 左の ページ・右の ページ
+    const pw = W / 2 - 26 - 60; y = top;
+    [...modalCard.querySelectorAll('.book-page')].slice(0, 2).forEach((pg, k) => { y = Math.max(y, flow(vrmCollect(pg, []), k ? W / 2 + 34 : 26 + 26, pw)); });
+  } else y = flow(vrmItems(), pad, inner);
   ctx.restore();
   const total = y + vrMenu.scroll - top; vrMenu.maxScroll = Math.max(0, total - (bottom - top));
   if (vrMenu.scroll > vrMenu.maxScroll) { vrMenu.scroll = vrMenu.maxScroll; vrMenu.dirty = true; }
   // 下：送る ボタン（はみ出す ときだけ）
   ctx.fillStyle = '#55626d'; ctx.font = '400 28px ' + FONT_BODY; ctx.textAlign = 'center';
-  if (vrMenu.maxScroll > 0) {
+  if (book) { // 本の 下：ページを めくる・とじる
+    const bs = vrmCollect(modalCard.querySelector('.book-foot'), []).filter((it) => it.t === 'btn'); const bw = 330; let bx = W / 2 - (bs.length * (bw + 16) - 16) / 2;
+    ctx.font = '700 34px ' + FONT_BODY;
+    bs.forEach((it) => { btnBox(bx, H - VRM_FOOT + 12, bw, 80, { act: 'click', data: it, off: it.off }); ctx.fillStyle = it.off ? '#9aa39e' : '#1f2a33'; ctx.fillText(it.text, bx + bw / 2, H - VRM_FOOT + 54); bx += bw + 16; });
+  } else if (vrMenu.maxScroll > 0) {
     [['up', '▲ 上へ', pad], ['down', '▼ 下へ', W - pad - 260]].forEach(([d, t, bx]) => { btnBox(bx, H - VRM_FOOT + 12, 260, 80, { act: 'scroll', data: d, off: d === 'up' ? vrMenu.scroll <= 0 : vrMenu.scroll >= vrMenu.maxScroll }); ctx.fillStyle = '#1f2a33'; ctx.font = '700 36px ' + FONT_BODY; ctx.fillText(t, bx + 130, H - VRM_FOOT + 52); });
     ctx.fillStyle = '#55626d'; ctx.font = '400 26px ' + FONT_BODY; ctx.fillText('右スティック：上下で 送る・左右で タブ', W / 2, H - VRM_FOOT + 52);
   } else ctx.fillText(modalOpen ? 'B・Y ボタンで ひらく／とじる' : '右スティック 左右で タブ・B・Y で とじる', W / 2, H - VRM_FOOT + 52);
-  vrMenu.tex.needsUpdate = true;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  vrMenu.tex.needsUpdate = true; vrmAspect();
+}
+// 板の 横はば：本の ときは 横に ひろげる。ひらく ときは 1 ページぶんから 見開きへ ぱたんと ひらく
+const VRM_BOOK = 1.7;
+function vrmAspect() {
+  const k = vrMenu.sx || 1; const t = k > 1 && vrMenu.bookT0 ? Math.min(1, (performance.now() - vrMenu.bookT0) / 280) : 1; const e = 1 - Math.pow(1 - t, 3);
+  vrMenu.mesh.scale.x = vrMenu.mesh.scale.y * (k > 1 ? k * (0.5 + 0.5 * e) : 1);
 }
 // 腕時計の 上に 出す。腕時計が 見えない ときは 目の 前（1.4 m 先・すこし 下）。体（rig）に つけるので、お店を 移っても ついて くる
 function openVrMenu(tab) {
@@ -13542,7 +13618,7 @@ function openVrMenu(tab) {
   vrMenu.mesh.visible = true; vrMenu.mesh.lookAt(head.x, head.y, head.z); // 顔の ほうへ 少し かたむける vrMenu.mesh.updateMatrixWorld(true);
   vrMenu.scroll = 0; vrMenu.hover = -1; drawVrMenu();
 }
-function closeVrMenu() { vrMenu.mesh.visible = false; vrMenu.hover = -1; vrWatch.drawn = ''; }
+function closeVrMenu() { vrMenu.mesh.visible = false; vrMenu.hover = -1; vrMenu.hist = []; vrWatch.drawn = ''; }
 // 腕時計の 画面：手首の 上（顔の ほうへ 少し 手前）に 小さく 出す。腕時計が 見えなければ false
 const VRM_WRIST = 0.3; // 板の 大きさ（目の 前の ときの 0.3 倍。顔から 0.4 m ほどなので 字の 見える 大きさは ほぼ 同じ）
 const vrmWristTmp = new THREE.Vector3(); const vrmHeadTmp = new THREE.Vector3();
@@ -13558,11 +13634,22 @@ function placeVrMenuOnWrist() {
 // 腕時計を つけた 手は 板を ゆびさせない（手首と いっしょに うごくので）
 const vrmHandOk = (c) => !(vrMenu.onWrist && vrWatch.grip && c.userData.hand && c.userData.hand === vrWatch.grip.userData.hand);
 function toggleVrMenu() { if (vrMenu.mesh.visible) closeVrMenu(); else openVrMenu(); }
+// 「戻る」：カード・本が 出て いれば とじる（本は 前の ページが あれば そちらへ）→ 前に 見て いた タブ → HOME → 板を とじる
+function vrMenuBack() {
+  if (!modal.hidden) {
+    if (modalCard.classList.contains('book') && $('bb-prev') && !$('bb-prev').disabled) { $('bb-prev').click(); return; }
+    if (modal.dataset.closable === '1') closeModal(); else toast('さきに カードを すすめて ください');
+    vrMenu.dirty = true; return;
+  }
+  if (!$('log').hidden) { toggleLog(false); vrMenu.dirty = true; return; }
+  if (vrMenu.hist.length) vrMenu.tab = vrMenu.hist.pop(); else if (vrMenu.tab !== 'now') vrMenu.tab = 'now'; else { closeVrMenu(); return; }
+  vrMenu.scroll = 0; drawVrMenu();
+}
 // 板の どこを ゆびさして いるか（板に あたって いなければ null）
 function vrmHit(ray) {
   if (!vrMenu.mesh.visible) return null;
   const h = ray.intersectObject(vrMenu.mesh, false)[0]; if (!h || !h.uv) return null;
-  const px = h.uv.x * VRM_W; const py = (1 - h.uv.y) * VRM_H;
+  const px = h.uv.x * VRM_W * (vrMenu.sx || 1); const py = (1 - h.uv.y) * VRM_H;
   const i = vrMenu.regions.findIndex((r) => r.act && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
   return { i, dist: h.distance };
 }
@@ -13571,8 +13658,9 @@ function vrMenuRay(ray) {
   const hit = vrmHit(ray); if (!hit) return false;
   const r = vrMenu.regions[hit.i]; if (!r) return true;
   if (r.act === 'close') { playSfx('pop'); closeVrMenu(); return true; }
+  if (r.act === 'back') { playSfx('pop'); vrMenuBack(); return true; }
   if (r.act === 'tab' && r.data === 'settings') { playSfx('pop'); $('btn-settings').click(); vrMenu.tab = 'now'; vrMenu.scroll = 0; vrMenu.dirty = true; return true; } // 設定の カードを ひらく（カードは 板に 出る）
-  if (r.act === 'tab') { playSfx('pop'); vrMenu.tab = r.data; vrMenu.scroll = 0; drawVrMenu(); return true; }
+  if (r.act === 'tab') { playSfx('pop'); if (r.data !== vrMenu.tab) vrMenu.hist.push(vrMenu.tab); vrMenu.tab = r.data; vrMenu.scroll = 0; drawVrMenu(); return true; }
   if (r.act === 'scroll') { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + (r.data === 'up' ? -600 : 600))); drawVrMenu(); return true; }
   const it = r.data; if (!it || it.off || !it.el.isConnected) return true;
   const inCard = !modal.hidden && modalCard.contains(it.el); const inLog = $('log').contains(it.el);
@@ -13603,6 +13691,7 @@ function stepVrMenu(dt, now) {
   vrMenu.wasModal = modalOpen;
   if (!vrMenu.mesh.visible) return;
   if (vrMenu.onWrist) placeVrMenuOnWrist(); // 手首に ついて いく（手が 見えない あいだは その 場に のこす）
+  vrmAspect();
   // ゆびさして いる ボタンを 明るく、右スティック 上下で 送る
   let hover = -1;
   for (let i = 0; i < 2; i++) {
@@ -13616,7 +13705,7 @@ function stepVrMenu(dt, now) {
     if (Math.abs(ax) > 0.7 && vrMenu.tabReady !== false && modal.hidden) {
       const T = VRM_TABS.filter(([k]) => k !== 'settings'); // 設定は カードを ひらく タブなので スティックでは 行かない
       const i = T.findIndex(([k]) => k === vrMenu.tab); const j = Math.max(0, Math.min(T.length - 1, i + (ax > 0 ? 1 : -1)));
-      if (j !== i) { vrMenu.tab = T[j][0]; vrMenu.scroll = 0; vrMenu.dirty = true; playSfx('pop'); }
+      if (j !== i) { vrMenu.hist.push(vrMenu.tab); vrMenu.tab = T[j][0]; vrMenu.scroll = 0; vrMenu.dirty = true; playSfx('pop'); }
       vrMenu.tabReady = false;
     } else if (Math.abs(ax) < 0.3) vrMenu.tabReady = true;
     if (Math.abs(ay) > 0.3 && vrMenu.maxScroll > 0) { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + ay * 900 * dt)); vrMenu.dirty = true; }
