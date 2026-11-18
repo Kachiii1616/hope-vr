@@ -210,7 +210,8 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 [data-st-pane="staff"] .field { font-size: 17px; margin: 26px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); }
 [data-st-pane="staff"] p { margin: 6px 0 12px; }
 [data-st-pane="staff"] .row { margin-top: 10px !important; }
-.st-foot { position: sticky; bottom: -20px; margin: 16px -22px -20px; padding: 12px 22px 16px; background: var(--paper); border-top: 1px solid var(--line); } /* 保存・とじるは いつも 下に 見える */
+.st-head { position: sticky; top: -20px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -20px -22px 10px; padding: 16px 22px 10px; background: var(--paper); border-bottom: 1px solid var(--line); } /* 設定の 見出しと 保存・とじる は いつも 上に 見える */
+.st-head h2 { margin: 0; } .modal-card .st-head .row { margin-top: 0; flex-wrap: nowrap; }
 .st-tabs [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .joblist-body { flex: 1 1 auto; overflow: auto; margin-top: 10px; }
 .joblist-body h3 { font-size: 15px; margin: 14px 0 6px; color: var(--ink-soft); }
@@ -13275,7 +13276,7 @@ function openSettings() {
   modal.dataset.closable = '1';
   if (!ST_TABS.some(([k]) => k === settingsTab)) settingsTab = 'me';
   const pane = (k, html) => '<div data-st-pane="' + k + '"' + (settingsTab === k ? '' : ' hidden') + '>' + html + '</div>';
-  openModal('<h2>設定</h2>' +
+  openModal('<div class="st-head"><h2>設定</h2><div class="row"><button type="button" class="primary" id="st-save">保存</button><button type="button" id="st-close">とじる</button></div></div>' + // 保存・とじるは 上（いつも 見える）
     '<div class="st-tabs" role="tablist">' + ST_TABS.map(([k, t]) => '<button type="button" data-st-tab="' + k + '" aria-pressed="' + (settingsTab === k) + '">' + t + '</button>').join('') + '</div>' +
     pane('me', '<label class="field" for="st-name">名前</label><input type="text" id="st-name" maxlength="12" value="' + esc(profile.name) + '" autocomplete="off">' +
       '<div class="field">性別</div>' + radio('st-g', GENDER, profile.gender) +
@@ -13296,7 +13297,7 @@ function openSettings() {
       '<div class="row"><button type="button" id="st-cloud">つないで 保存</button><button type="button" id="st-pull">スプレッドシートから 読みこむ</button></div>' +
       '<p id="st-cloud-status">' + esc(cloudStatus || (cloudOn() ? 'つながる 設定に なっています' : 'まだ つないで いません（このブラウザだけに 保存）')) + '</p>' +
       '<div class="field">最初から やりなおす</div><p>名前・バッジ・お金・家を 消して オープニングから。</p><div class="row" style="margin-top:0"><button type="button" id="st-reset">最初から やりなおす</button></div>') +
-    '<div class="row st-foot"><button type="button" class="primary" id="st-save">保存</button><button type="button" id="st-close">とじる</button></div>',
+    '',
   (card) => {
     card.querySelectorAll('[data-st-tab]').forEach((b) => { b.onclick = () => {
       settingsTab = b.dataset.stTab;
