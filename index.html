@@ -8827,8 +8827,23 @@ const vrHands = [0, 1].map((i) => {
   const box = new THREE.Box3(); const outline = new THREE.Box3Helper(box, new THREE.Color('#ffd23f')); outline.visible = false; scene.add(outline);
   c.addEventListener('connected', (e) => { c.userData.src = e.data; });
   c.addEventListener('disconnected', () => { c.userData.src = null; });
-  return { c, grip, line: c.children.find((o) => o.isLine), hand, fa, ua, elbow, dot, box, outline, touch: null, hover: null };
+  return { c, grip, line: c.children.find((o) => o.isLine), hand, fa, ua, elbow, dot, box, outline, touch: null, hover: null, curl: 1 };
 });
+// 手の かたち：ふだんは グー（コントローラーを にぎって いる）。作業に よって パーに ひらく。
+//   パー：品物に 手を 近づけて さわって いる とき・テーブルを ふく とき・リハビリの「果物タッチ」「風船バレー」（てのひらで さわる・うつ）・ボールを つかむ 前
+//   グー：それ いがい（歩く・ゆびさす・品物や おぜんや カップを 持って いる・ボールを にぎって いる）
+function vrHandOpen(h) {
+  const c = h.c; if (vrHolding(c)) return false;
+  const pl = state.play;
+  if (state.where === 'play' && pl && pl.kind === 'rehab') return pl.game !== 'ball' || !(pl.B && pl.B.state === 'held' && pl.B.ctrl === c);
+  const r = state.round;
+  if (r && state.phase === 'work' && state.where === 'booth' && r.cover && r.cover.kind === 'wipe') return true;
+  return h.touch !== null;
+}
+function stepVrHandPose(h, dt) {
+  const to = vrHandOpen(h) ? 0 : 1; h.curl += (to - h.curl) * Math.min(1, dt * 14); if (Math.abs(to - h.curl) < 0.004) h.curl = to;
+  h.hand.userData.setCurl(h.curl, h.grip.userData.hand === 'left' ? -1 : 1);
+}
 // 二の腕：肩（頭から 下に 0.24 m・横に 0.18 m・少し うしろ）から ひじ（前腕の はし）まで
 const vrArmTmp = { head: new THREE.Vector3(), fwd: new THREE.Vector3(), side: new THREE.Vector3(), sh: new THREE.Vector3(), el: new THREE.Vector3(), d: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
 function stepVrArms() {
@@ -8864,7 +8879,7 @@ function vrTouchOf(c) { const h = vrHands.find((o) => o.c === c); return h && re
 function vrTouchSelect(c, i) {
   const before = vrDefects(); onSelectItem(i); vrAfterSelect(c, before); renderHud();
 }
-function stepVrHands() {
+function stepVrHands(dt) {
   const on = renderer.xr.isPresenting;
   if (!on) { vrHands.forEach((h) => { h.hand.visible = false; h.fa.visible = false; h.ua.visible = false; h.elbow.visible = false; h.outline.visible = false; h.dot.visible = false; h.touch = null; h.hover = null; }); return; }
   stepVrArms();
@@ -8894,6 +8909,7 @@ function stepVrHands() {
     if (key !== h.hover) { h.hover = key; if (key) vrBuzz(c, 0.08, 10); }
     if (h.line) { h.line.visible = !touch; h.line.scale.z = dist / 4; h.line.material.color.set(can ? '#4fc3f7' : '#ffd23f'); }
     h.dot.visible = !touch && can; h.dot.position.set(0, 0, -dist);
+    stepVrHandPose(h, dt || 0.016);
   });
 }
 
@@ -9642,11 +9658,20 @@ function bananaMesh() {
   part(g, ball(0.013, 8, 6), '#5a4a2a', p1.x + d1.x * 0.004, p1.y + d1.y * 0.004, 0); // 先
   return g;
 }
-function handMesh(color) { // VR で ない ときの 手（てのひらと ゆび）
+function handMesh(color) { // 手（てのひらと ゆび）。userData.setCurl(k, side) で にぎる：k 0＝パー・1＝グー、side は てのひらの 向き（+1＝+y・-1＝-y）
   const g = new THREE.Group();
   part(g, box(0.085, 0.03, 0.1), color, 0, 0, 0);
-  for (let k = 0; k < 4; k++) part(g, box(0.017, 0.02, 0.065), color, -0.03 + k * 0.02, 0, -0.08);
-  part(g, box(0.02, 0.02, 0.05), color, 0.05, 0, -0.02).rotation.y = -0.6;
+  const fingers = [];
+  for (let k = 0; k < 4; k++) { // つけ根（こぶし）と 中ほどの 2 か所で まがる
+    const a = new THREE.Group(); a.position.set(-0.03 + k * 0.02, 0, -0.05); g.add(a); part(a, box(0.017, 0.02, 0.036), color, 0, 0, -0.018);
+    const b = new THREE.Group(); b.position.set(0, 0, -0.036); a.add(b); part(b, box(0.0165, 0.019, 0.03), color, 0, 0, -0.015);
+    fingers.push([a, b]);
+  }
+  const th = new THREE.Group(); th.position.set(0.042, 0, 0.005); th.rotation.y = -0.6; g.add(th); part(th, box(0.02, 0.02, 0.05), color, 0.006, 0, -0.025);
+  g.userData.setCurl = (k, side) => {
+    fingers.forEach(([a, b]) => { a.rotation.x = side * 1.45 * k; b.rotation.x = side * 1.6 * k; });
+    th.rotation.set(0, -0.6 + 0.75 * k, 0); th.position.set(0.042 - 0.008 * k, side * 0.022 * k, 0.005 - 0.02 * k); // 親指は にぎった ゆびの 上に そえる
+  };
   return g;
 }
 function buildRehab() {
@@ -13599,7 +13624,7 @@ renderer.setAnimationLoop((now) => {
   stepVrPick();
   stepVrCare(dt);
   stepVrCup();
-  stepVrHands();
+  stepVrHands(dt);
   stepVrReach();
   if (now - (drawMinimap.last || 0) > 100) { drawMinimap.last = now; drawMinimap(); } // 地図は 1 秒に 10 回で じゅうぶん
   kcRenderScreen(now); // 競馬場の 大型ビジョン
@@ -13636,7 +13661,7 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu-p
 window.hopeTown = { scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist,
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
-  renderer, vrHands, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
+  renderer, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
   state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabPress, rehabSwipeThrow, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
   get profile() { return profile; }, quitWork, openJobList, openCafeOrder, sitCafe, endPlay, CAFE_ORDER, doLeisure, LEISURE, home, HOME_LEVELS, upgradeHome, askUpgrade, homeLv, FURN, goFurniture, furnShop, pickFurn, exitFurniture, vrReachShift, vrEye, vrDeskSurface, vrDeskTarget, cheatCover() { const r = state.round; if (r && r.cover) { r.cover.surf.clearAll(); coverProgress(r, 1, performance.now()); } }, seasonal, LAKE, toWorld, nearbyActions, openShop, openBadgeBook, openSettings, openAreaPicker, openLookMaker, lookOf,
   // テスト用：オープニングを とばして 家を 用意する
