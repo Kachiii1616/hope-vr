@@ -163,6 +163,8 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 /* オープニング・設定・買い物・バッジ帳（画面の まんなかの カード） */
 .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 25, 30, .38); }
 .modal[hidden] { display: none; }
+/* カードが 出て いる あいだの「VR で入る」（上の 帯の ボタンは カードの 下に かくれるので、カードより 上に もう 1 つ） */
+.vr-float { position: fixed; z-index: 12; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 16px; padding: 10px 18px; font-size: 16px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
 .modal-card {
   width: min(560px, 100%); max-height: calc(100% - 32px); overflow: auto; box-sizing: border-box;
   background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; box-shadow: 0 16px 48px rgba(0,0,0,.25);
@@ -356,6 +358,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
   <button type="button" class="right" data-key="right" aria-label="右を向く">▶</button>
 </div>
 <div class="toast" id="toast" hidden></div>
+<button type="button" class="primary vr-float" id="btn-vr2" hidden>VR で入る</button><!-- カード（オープニング・キャラメイク・家の 場所えらび）が 出て いる あいだも VR に 入れる ように、カードの 上に 出す -->
 <div class="modal" id="modal" role="dialog" aria-modal="true" hidden><div class="modal-card" id="modal-card"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -9175,14 +9178,17 @@ function stepVrEye() {
 
 const vrBtn = document.getElementById('btn-vr');
 if (navigator.xr && navigator.xr.isSessionSupported) {
-  navigator.xr.isSessionSupported('immersive-vr').then((ok) => { vrBtn.hidden = !ok; }).catch(() => {});
+  navigator.xr.isSessionSupported('immersive-vr').then((ok) => { vrBtn.hidden = !ok; syncVrFloat(); }).catch(() => {});
 }
 let xrSession = null;
+// カードの 上の「VR で入る」：VR が 使える 端末で、カードが 出て いて、まだ VR に 入って いない ときだけ
+function syncVrFloat() { const f = document.getElementById('btn-vr2'); if (f) f.hidden = vrBtn.hidden || modal.hidden || !!xrSession; }
+document.getElementById('btn-vr2').addEventListener('click', () => vrBtn.click());
 vrBtn.addEventListener('click', async () => {
   if (xrSession) { xrSession.end(); return; }
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
-    xrSession = s; vrBtn.textContent = 'VR を出る';
+    xrSession = s; vrBtn.textContent = 'VR を出る'; syncVrFloat();
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(s);
     camera.position.set(0, 0, 0); vrReach.pending = true; if (vrEye.mode === 'auto' || vrEye.mode === 'desk') vrEye.measure = 1; vrEye.deskRound = null;
@@ -9193,7 +9199,7 @@ vrBtn.addEventListener('click', async () => {
     let away = false; const refit = () => { setTimeout(() => { if (xrSession !== s) return; if (vrEye.mode === 'auto' || vrEye.mode === 'desk') vrEye.measure = 1; vrRecenter(true); }, 900); }; // 頭の 位置が 落ちつくまで 少し まつ
     s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'visible') { if (away) { away = false; refit(); } } else if (s.visibilityState === 'hidden') away = true; }); // hidden＝ゴーグルを 外した（メニューを 出しただけ の ときは そろえない）
     try { const ref = renderer.xr.getReferenceSpace(); if (ref && ref.addEventListener) ref.addEventListener('reset', refit); } catch (e) { /* なくても 続ける */ }
-    s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR で入る'; camera.position.set(0, 1.6, 0); });
+    s.addEventListener('end', () => { xrSession = null; syncVrFloat(); vrBtn.textContent = 'VR で入る'; camera.position.set(0, 1.6, 0); });
   } catch (e) { toast('VR を開けませんでした。ヘッドセットのブラウザで開いてください。'); }
 });
 
@@ -13092,11 +13098,11 @@ function openYataiShop() {
 // ---- 画面の まんなかの カード（オープニング・家の 場所・設定・買い物・バッジ帳）
 const modal = $('modal'); const modalCard = $('modal-card');
 function openModal(html, mount) {
-  modalCard.innerHTML = html; modal.hidden = false;
+  modalCard.innerHTML = html; modal.hidden = false; syncVrFloat();
   if (mount) mount(modalCard);
   const f = modalCard.querySelector('input[type="text"], .primary, button'); if (f) f.focus();
 }
-function closeModal() { modal.hidden = true; modalCard.innerHTML = ''; modalCard.classList.remove('full', 'wide', 'book'); modal.classList.remove('full'); if (home.bookOpen) setHomeBook(null); }
+function closeModal() { setTimeout(syncVrFloat, 0); modal.hidden = true; modalCard.innerHTML = ''; modalCard.classList.remove('full', 'wide', 'book'); modal.classList.remove('full'); if (home.bookOpen) setHomeBook(null); }
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden && modal.dataset.closable === '1') closeModal(); });
 const radio = (name, opts, cur) => '<div class="choices" role="radiogroup">' + Object.entries(opts).map(([v, t]) => '<label><input type="radio" name="' + name + '" value="' + v + '"' + (v === cur ? ' checked' : '') + '> ' + t + '</label>').join('') + '</div>';
 const pickVal = (name) => { const el = modalCard.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : null; };
@@ -13111,7 +13117,7 @@ function renderWallet() {
 // オープニング 1：名前・性別・モード
 function openOpening() {
   modal.dataset.closable = '0';
-  openModal('<h2>HOPE しごとタウンへ ようこそ</h2><p>Work Island で、いろいろな しごとを 体験します。はじめに あなたの ことを 教えてください。</p><p>VR ゴーグルの 人は、VR に 入る 前に この 画面で 名前を 入れて ください（名前の らんを えらぶと キーボードが 出ます）。</p>' +
+  openModal('<h2>HOPE しごとタウンへ ようこそ</h2><p>Work Island で、いろいろな しごとを 体験します。はじめに あなたの ことを 教えてください。</p><p>VR ゴーグルの 人は、右上の「VR で入る」から このまま 入れます。名前は VR に 入る 前に ここで 入れるか、あとから 設定で 入れられます（入れないと「あなた」に なります）。</p>' +
     '<label class="field" for="op-name">名前</label><input type="text" id="op-name" maxlength="12" placeholder="例：みな" autocomplete="off">' +
     '<div class="field">性別（つぎの キャラメイクの はじめの 見た目に 使います）</div>' + radio('op-g', GENDER, 'n') +
     '<div class="field">あそびかた</div>' + radio('op-m', MODE_HTML, 'money') +
