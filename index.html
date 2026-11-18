@@ -11137,7 +11137,7 @@ function mjShow(st) {
 
 // ===========================================================================
 // 競馬（メダル競馬）：台の 上の 小さな コースを 6 頭が 1 周半 走る。
-//   馬と かけかた（単勝＝1 着を あてる・複勝＝2 着までに 入る）と メダルの 数を えらんで スタート。
+//   馬と かけかた（単勝・複勝・馬連・馬単・ワイド・3連複・3連単：KB_TYPES）と メダルの 数を えらんで スタート。
 //   メダルは あそび用（お金・バッジとは べつ）。なくなったら 受付で 50 まい もらえる
 // ===========================================================================
 // ===========================================================================
@@ -11452,7 +11452,7 @@ function leaveKeiba(pl) {
 function keibaNew() {
   const prev = KC.K; const str = KB_HORSES.map(() => 0.93 + Math.random() * 0.14);
   const w = str.map((s) => Math.exp((s - 1) * 28)); const sum = w.reduce((a, b) => a + b, 0);
-  const odds = w.map((x) => Math.min(50, Math.max(1.2, Math.round((0.8 * sum / x) * 10) / 10))); const place = odds.map((o) => Math.max(1.1, Math.round(o / 2.6 * 10) / 10));
+  const odds = w.map((x) => Math.min(50, Math.max(1.2, Math.round((0.8 * sum / x) * 10) / 10))); const place = odds.map((o) => Math.max(1.1, Math.round(o / 2.6 * 10) / 10)); const prob = w.map((x) => x / sum); // prob：1 着に なる 見こみ（人気）
   const form = str.map(() => Math.random() * 2 - 1); // 調子（オッズには 入らない）
   const look = form.map((f) => f + (Math.random() - 0.5) * 0.8); // パドックで 見える 気配（ほんとうの 調子に ずれが ある）
   const tier = look.map((v) => (v > 0.55 ? 0 : v > 0.1 ? 1 : v > -0.4 ? 2 : 3));
@@ -11462,7 +11462,7 @@ function keibaNew() {
     const say = { good: ['毛づやが よく、気合 十分', '踏みこみが 力強い', '首を よく つかって 歩いている'], calm: ['落ちついて 歩いている', 'いつも どおりの 歩き', 'リラックス している'], ire: ['イレこみ ぎみ。汗を かいている', 'そわそわ して 落ちつかない'], dull: ['歩きに 元気が ない', '首が さがり ぎみ'] }[style];
     return { wt, dw, style, say: say[k % say.length] };
   });
-  KC.K = { form, tier, pad, pw: 0, phase: 'bet', pick: prev ? prev.pick : 0, amt: prev ? prev.amt : 5, type: prev ? prev.type : 'win', bets: [], str, odds, place, d: str.map(() => 0), v: str.map(() => 0), kick: str.map(() => 0.96 + Math.random() * 0.1), target: str.map(() => 0), retarget: 0, finish: [], call: 0, no: prev ? prev.no + 1 : 1 };
+  KC.K = { form, tier, pad, pw: 0, phase: 'bet', pick: prev ? prev.pick : 0, picks: prev ? prev.picks.slice() : [0], amt: prev ? prev.amt : 5, type: prev ? prev.type : 'win', bets: [], str, odds, place, prob, d: str.map(() => 0), v: str.map(() => 0), kick: str.map(() => 0.96 + Math.random() * 0.1), target: str.map(() => 0), retarget: 0, finish: [], call: 0, no: prev ? prev.no + 1 : 1 };
   KC.gateZ = 0; KC.gate.position.z = 0; KC.doors.forEach((h) => { h.rotation.y = 0; });
   KC.horses.forEach((h, k) => kbCoatShine(h, tier[k])); // パドックの 気配が よい 馬は 毛並みに つやが 出る
   kbPlace(); keibaShow();
@@ -11474,15 +11474,50 @@ function kbPlace() {
   if (!inPad) kbPlaceCourse();
 }
 function kbPlaceCourse() { const K = KC.K; KC.horses.forEach((h, k) => { const off = kbOff(k); kbPoint(KB_START + K.d[k], off, h.position); kbPoint(KB_START + K.d[k] + 0.3, off, kbTmp2); h.rotation.y = Math.atan2(kbTmp2.x - h.position.x, kbTmp2.z - h.position.z); }); }
-const kbBetShort = (b) => (b.type === 'win' ? '単' : '複') + (b.pick + 1) + '番×' + b.amt;
-const kbBetText = (b) => (b.type === 'win' ? '単勝' : '複勝') + ' ' + (b.pick + 1) + '番 ' + KB_HORSES[b.pick][0] + '・' + b.amt + 'まい';
+// 馬券の 種類（本物の 競馬と 同じ）。n＝えらぶ 頭数、ord＝着順どおり、top＝何着までを 見るか。6 頭だてなので 複勝は 2 着まで・枠連は なし（本物も 8 頭 以下は 枠連を 売らない）
+const KB_TYPES = {
+  win: { name: '単勝', short: '単', n: 1, top: 1, note: '1着を あてる' },
+  place: { name: '複勝', short: '複', n: 1, top: 2, note: '2着までに 入る' },
+  quinella: { name: '馬連', short: '馬連', n: 2, top: 2, note: '1・2着の 2頭（順番は どちらでも）' },
+  exacta: { name: '馬単', short: '馬単', n: 2, top: 2, ord: true, note: '1着→2着を 順番どおり' },
+  wide: { name: 'ワイド', short: 'ワ', n: 2, top: 3, note: '3着までに 入る 2頭' },
+  trio: { name: '3連複', short: '3複', n: 3, top: 3, note: '1〜3着の 3頭（順番は どちらでも）' },
+  trifecta: { name: '3連単', short: '3単', n: 3, top: 3, ord: true, note: '1着→2着→3着を 順番どおり' },
+};
+const kbPicksText = (type, picks) => (KB_TYPES[type].ord ? picks : picks.slice().sort((x, y) => x - y)).map((k) => k + 1).join(KB_TYPES[type].ord ? '→' : '－'); // 順番を 問わない 馬券は 小さい 番号から
+const kbBetShort = (b) => KB_TYPES[b.type].short + ' ' + kbPicksText(b.type, b.picks) + '×' + b.amt;
+const kbBetText = (b) => KB_TYPES[b.type].name + ' ' + kbPicksText(b.type, b.picks) + (b.picks.length === 1 ? '番 ' + KB_HORSES[b.picks[0]][0] : '') + '・' + b.amt + 'まい';
+// オッズ（倍）：単勝の 人気（K.prob）から、2 着・3 着は「のこった 馬の 中での 人気」で きめる（ハービルの 式）。払いもどしは 8 割
+function kbOdds(K, type, picks) {
+  if (type === 'win') return K.odds[picks[0]]; if (type === 'place') return K.place[picks[0]];
+  const p = K.prob; const all = p.map((_, k) => k);
+  const p2 = (a, b) => p[a] * p[b] / (1 - p[a]); const p3 = (a, b, c) => p2(a, b) * p[c] / (1 - p[a] - p[b]);
+  const trio = (a, b, c) => p3(a, b, c) + p3(a, c, b) + p3(b, a, c) + p3(b, c, a) + p3(c, a, b) + p3(c, b, a);
+  const [a, b, c] = picks;
+  const P = type === 'exacta' ? p2(a, b) : type === 'quinella' ? p2(a, b) + p2(b, a) : type === 'trifecta' ? p3(a, b, c) : type === 'trio' ? trio(a, b, c)
+    : all.filter((m) => m !== a && m !== b).reduce((sum, m) => sum + trio(a, b, m), 0); // ワイド：3 着までの のこり 1 頭は だれでも
+  return Math.min(999, Math.max(1.1, Math.round(0.8 / P * 10) / 10));
+}
+function kbHit(b, f) {
+  const T = KB_TYPES[b.type]; const top = f.slice(0, T.top);
+  if (T.ord) return b.picks.every((k, i) => f[i] === k);
+  if (b.type === 'quinella' || b.type === 'trio') return b.picks.every((k) => top.includes(k)); // 頭数と 着の 数が 同じなので、ぜんぶ 入れば あたり
+  return b.picks.every((k) => top.includes(k)); // 単勝・複勝・ワイド
+}
+// 馬を えらぶ：1 頭の 馬券は 入れかえ。2・3 頭の 馬券は おした 順に ならび、えらんだ 馬を もう一度 おすと はずす（keep は はずさない）
+function kbPick(k, keep) {
+  const K = KC.K; const n = KB_TYPES[K.type].n; const i = K.picks.indexOf(k); K.pick = k;
+  if (n === 1) K.picks = [k]; else if (i >= 0) { if (!keep) K.picks.splice(i, 1); } else if (K.picks.length < n) K.picks.push(k); else K.picks[n - 1] = k;
+  keibaShow();
+}
+function kbType(t) { const K = KC.K; K.type = t; K.picks = K.picks.slice(0, KB_TYPES[t].n); if (!K.picks.length) K.picks = [K.pick]; keibaShow(); }
 const kbOrder = (K) => K.d.map((_, k) => k).sort((a, b) => (K.finish.indexOf(a) + 1 || 99) - (K.finish.indexOf(b) + 1 || 99) || K.d[b] - K.d[a]);
 function kbRows(ctx, W, Hh, y0, rh, K, mode) { // 出馬表（オッズ）か 順位
   ctx.font = '700 ' + Math.round(rh * 0.74) + 'px ' + FONT_BODY; ctx.textBaseline = 'middle'; const H = KB_HORSES;
   const rows = mode === 'odds' ? H.map((_, k) => k) : kbOrder(K);
   rows.forEach((k, r) => {
-    const y = y0 + r * rh; const mine = K.bets.some((b) => b.pick === k);
-    ctx.fillStyle = mode === 'odds' && K.pick === k ? 'rgba(224,102,47,0.2)' : mine ? 'rgba(242,194,48,0.22)' : r % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(0,0,0,0)'; ctx.fillRect(W * 0.03, y - rh / 2, W * 0.94, rh);
+    const y = y0 + r * rh; const mine = K.bets.some((b) => b.picks.includes(k));
+    ctx.fillStyle = mode === 'odds' && K.picks.includes(k) ? 'rgba(224,102,47,0.2)' : mine ? 'rgba(242,194,48,0.22)' : r % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(0,0,0,0)'; ctx.fillRect(W * 0.03, y - rh / 2, W * 0.94, rh);
     ctx.fillStyle = H[k][1]; ctx.fillRect(W * 0.05, y - rh * 0.38, rh * 0.76, rh * 0.76); ctx.fillStyle = H[k][1] === '#f2f2f2' || H[k][1] === '#e3b23c' ? '#1f2a33' : '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(String(k + 1), W * 0.05 + rh * 0.38, y);
     ctx.textAlign = 'left'; ctx.fillStyle = '#1f2a33';
     ctx.fillText((mode === 'odds' ? '' : (r + 1) + '位 ') + H[k][0] + (mine ? ' ★' : ''), W * 0.05 + rh, y);
@@ -11537,13 +11572,14 @@ function keibaShow() {
   KC.win.extraPaint = (ctx, W, Hh) => kbRows(ctx, W, Hh, Hh * 0.56, Hh * 0.068, K, 'odds');
   let msg; let defs;
   if (K.phase === 'bet' || K.phase === 'post') {
-    const now = (K.type === 'win' ? '単勝' : '複勝') + ' ' + (K.pick + 1) + '番 ' + H[K.pick][0] + '・' + K.amt + 'まい';
-    msg = ['第 ' + K.no + ' レース：馬と かけかたを えらんで 買う', 'メダル ' + md + 'まい　｜　えらんでいる：' + now, { text: bets, color: '#8a5a2b' }];
-    defs = H.map((h, k) => ({ label: (k + 1) + ' ' + h[0], act: () => { K.pick = k; keibaShow(); }, on: K.pick === k, row: k < 3 ? 0 : 1, w: 0.4 }))
-      .concat([{ label: '単勝（1着）', act: () => { K.type = 'win'; keibaShow(); }, on: K.type === 'win', row: 2, w: 0.27 }, { label: '複勝（2着まで）', act: () => { K.type = 'place'; keibaShow(); }, on: K.type === 'place', row: 2, w: 0.3 }])
-      .concat([1, 5, 10].map((a) => ({ label: a + 'まい', act: () => { K.amt = a; keibaShow(); }, on: K.amt === a, row: 2, w: 0.2 })))
+    const T = KB_TYPES[K.type]; const full = K.picks.length === T.n; const MARK = ['①', '②', '③'];
+    const now = T.name + ' ' + (K.picks.length ? kbPicksText(K.type, K.picks) : '—') + (T.n === 1 ? '番 ' + H[K.picks[0]][0] : '') + '・' + K.amt + 'まい' + (full ? '（' + kbOdds(K, K.type, K.picks).toFixed(1) + '倍 → あたると ' + Math.floor(K.amt * kbOdds(K, K.type, K.picks)) + 'まい）' : '（あと ' + (T.n - K.picks.length) + '頭 えらぶ）');
+    msg = ['第 ' + K.no + ' レース：' + T.name + '＝' + T.note, 'メダル ' + md + 'まい　｜　' + now, { text: bets, color: '#8a5a2b' }];
+    defs = H.map((h, k) => { const i = K.picks.indexOf(k); return { label: (k + 1) + ' ' + h[0] + (i >= 0 && T.n > 1 ? ' ' + (T.ord ? MARK[i] : '✓') : ''), act: () => kbPick(k), on: i >= 0, row: k < 3 ? 0 : 1, w: 0.4 }; })
+      .concat(Object.entries(KB_TYPES).map(([t, v]) => ({ label: v.name, act: () => kbType(t), on: K.type === t, row: 2, w: 0.155 })))
+      .concat([1, 5, 10].map((a) => ({ label: a + 'まい', act: () => { K.amt = a; keibaShow(); }, on: K.amt === a, row: 3, w: 0.2 })))
       .concat(md < 1 && !K.bets.length ? [{ label: 'メダルを もらう（50）', act: () => { ibaData().medals += 50; if (profile) saveProfile(); toast('メダルを 50 まい もらいました'); keibaShow(); }, row: 3, w: 0.5 }] : [{ label: '馬券を 買う', act: keibaBuy, row: 3, w: 0.34, color: '#c0392b' }])
-      .concat([{ label: 'パドック ▶', act: kcPaddock, row: 3, w: 0.3, color: '#2f7d4f' }, { label: '観客席へ ▶', act: kcSeat, row: 3, w: 0.34, color: '#2f6fc4' }, { label: '出口', act: () => endPlay(), row: 3, w: 0.2, color: '#3d4a54' }]);
+      .concat([{ label: 'パドック ▶', act: kcPaddock, row: 4, w: 0.3, color: '#2f7d4f' }, { label: '観客席へ ▶', act: kcSeat, row: 4, w: 0.34, color: '#2f6fc4' }, { label: '出口', act: () => endPlay(), row: 4, w: 0.2, color: '#3d4a54' }]);
   } else {
     msg = ['レースの あいだは 観客席へ どうぞ', bets]; defs = [{ label: '観客席へ ▶', act: kcSeat, w: 0.42, color: '#2f6fc4' }, { label: '出口', act: () => endPlay(), w: 0.22, color: '#3d4a54' }];
   }
@@ -11556,7 +11592,7 @@ function keibaShow() {
   } else if (K.phase === 'run') {
     msg = [K.callText || 'スタート！', { text: bets, color: '#8a5a2b' }]; defs = [];
   } else {
-    msg = [{ text: K.resultText, color: K.won ? '#2f7d4f' : '#c0392b' }, '1着 ' + (K.finish[0] + 1) + '番 ' + H[K.finish[0]][0] + '・2着 ' + (K.finish[1] + 1) + '番 ' + H[K.finish[1]][0], 'メダル ' + md + 'まい'];
+    msg = [{ text: K.resultText, color: K.won ? '#2f7d4f' : '#c0392b' }, '1着 ' + (K.finish[0] + 1) + '番 ' + H[K.finish[0]][0] + '・2着 ' + (K.finish[1] + 1) + '番 ' + H[K.finish[1]][0] + '・3着 ' + (K.finish[2] + 1) + '番 ' + H[K.finish[2]][0], 'メダル ' + md + 'まい'];
     defs = [{ label: 'つぎの レース（売り場へ）', act: kcWindow, w: 0.5, color: '#2f6fc4' }, { label: '出口', act: () => endPlay(), w: 0.22, color: '#3d4a54' }];
   }
   kcUpdate(KC.seatSt, msg, defs);
@@ -11564,7 +11600,7 @@ function keibaShow() {
   KC.pad.extraPaint = (ctx, W, Hh) => kbPadRows(ctx, W, Hh * 0.43, Hh * 0.09, K);
   if (K.phase === 'bet') {
     msg = ['第 ' + K.no + ' レース パドック：馬の 調子を 見よう', { text: 'メダル ' + md + 'まい　｜　' + bets, color: '#8a5a2b' }];
-    defs = H.map((h, k) => ({ label: (k + 1) + ' ' + h[0], act: () => { K.pick = k; keibaShow(); }, on: K.pick === k, row: k < 3 ? 0 : 1, w: 0.4 }))
+    defs = H.map((h, k) => ({ label: (k + 1) + ' ' + h[0] + (K.picks.includes(k) ? ' ✓' : ''), act: () => kbPick(k, true), on: K.pick === k, row: k < 3 ? 0 : 1, w: 0.4 })) // 見て いる 馬は オレンジ、馬券に えらんだ 馬に ✓
       .concat([{ label: '◀ 馬券売り場', act: kcWindow, row: 2, w: 0.4 }, { label: '観客席へ ▶', act: kcSeat, row: 2, w: 0.4, color: '#2f6fc4' }]);
   } else { msg = ['馬は コースへ 出ました']; defs = [{ label: '観客席へ ▶', act: kcSeat, w: 0.4, color: '#2f6fc4' }]; }
   kcUpdate(KC.pad, msg, defs);
@@ -11575,8 +11611,8 @@ function keibaBuy() {
   const K = KC.K; const d = ibaData(); if (K.phase !== 'bet' && K.phase !== 'post') return;
   if (K.bets.length >= KB_MAX_BETS) { toast('馬券は 1 レース ' + KB_MAX_BETS + ' まいまでです'); return; }
   if (d.medals < K.amt) { toast('メダルが たりません'); return; }
-  d.medals -= K.amt; if (profile) saveProfile();
-  const b = { pick: K.pick, type: K.type, amt: K.amt }; K.bets.push(b); playSfx('paper'); toast('馬券を 買いました：' + kbBetText(b)); keibaShow();
+  const T = KB_TYPES[K.type]; if (K.picks.length < T.n) { toast(T.name + 'は 馬を ' + T.n + '頭 えらびます（あと ' + (T.n - K.picks.length) + '頭）'); return; }
+  const b = { pick: K.picks[0], picks: K.picks.slice(), type: K.type, amt: K.amt, odds: kbOdds(K, K.type, K.picks) }; K.bets.push(b); d.medals -= K.amt; if (profile) saveProfile(); // オッズは 買った ときの 倍率 playSfx('paper'); toast('馬券を 買いました：' + kbBetText(b)); keibaShow();
 }
 function keibaStart() {
   const K = KC.K; if (K.phase !== 'bet' && K.phase !== 'post') return;
@@ -11620,9 +11656,10 @@ function stepKeiba(dt, now, fast) {
 function keibaDone(fast) {
   const K = KC.K; const d = ibaData(); K.phase = 'done';
   let pay = 0; const hits = [];
-  K.bets.forEach((b) => { const hit = b.type === 'win' ? K.finish[0] === b.pick : K.finish.slice(0, 2).includes(b.pick); if (hit) { const p = Math.floor(b.amt * (b.type === 'win' ? K.odds[b.pick] : K.place[b.pick])); pay += p; hits.push(kbBetText(b) + ' → ' + p + 'まい'); } });
+  K.bets.forEach((b) => { if (kbHit(b, K.finish)) { const p = Math.floor(b.amt * b.odds); pay += p; hits.push(kbBetText(b) + '（' + b.odds.toFixed(1) + '倍）→ ' + p + 'まい'); } });
+  const top3 = K.finish.slice(0, 3).map((k, i) => (i + 1) + '着 ' + (k + 1) + '番').join('・');
   d.medals += pay; K.won = pay > 0; const spent = K.bets.reduce((a, b) => a + b.amt, 0);
-  K.resultText = !K.bets.length ? '1着は ' + (K.finish[0] + 1) + '番 ' + KB_HORSES[K.finish[0]][0] + '（馬券なしで 観戦）' : pay ? 'あたり！ メダル ' + pay + 'まい（' + hits.join('・') + '）' : 'はずれ…（' + K.bets.map((b) => (b.pick + 1) + '番は ' + (K.finish.indexOf(b.pick) + 1) + '着').join('・') + '）';
+  K.resultText = !K.bets.length ? '1着は ' + (K.finish[0] + 1) + '番 ' + KB_HORSES[K.finish[0]][0] + '（馬券なしで 観戦）' : pay ? 'あたり！ メダル ' + pay + 'まい（' + hits.join('・') + '）' : 'はずれ…（' + top3 + '）';
   K.callText = '1着 ' + (K.finish[0] + 1) + '番 ' + KB_HORSES[K.finish[0]][0];
   if (K.bets.length) ibaLog('keiba', '第 ' + K.no + ' レース ' + K.bets.map(kbBetText).join('・') + ' ' + (pay ? 'あたり +' + pay : 'はずれ -' + spent) + '（のこり ' + d.medals + 'まい）');
   else if (profile) saveProfile();
