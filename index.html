@@ -1471,6 +1471,10 @@ const RIVERS = [
   { w: 1.4, line: [[598, 440], [690, 515], [780, 592], [866, 668]] },               // 山 → 農村の 東 → 南東の 海
 ];
 
+// 歩いて わたる 橋（道の ない ところ）。地図 px の 両はし。ビーチの 東の はしを 川が 横ぎるので、砂浜の 上に 木の 橋を かける
+const FOOT_BRIDGES = [[[385, 141], [409, 143]]];
+const footBridgeSegs = () => (FOOT_BRIDGES.w = FOOT_BRIDGES.w || FOOT_BRIDGES.map(([a, b]) => [toWorld(...a), toWorld(...b)]));
+const FOOT_BRIDGE_W = 1.7;
 // ビーチ（北西の 海岸。夏は 泳いだり 日向ぼっこ したり できる）
 const BEACH = [[110, 320], [130, 270], [200, 210], [300, 150], [380, 115], [430, 110], [432, 150], [380, 162], [300, 196], [230, 250], [170, 300], [150, 350]];
 // 湖（冬は スケート場）。楕円の 半径は m
@@ -1539,7 +1543,7 @@ function walkable(x, z) {
   if (ISLE.rects.concat(ISLE.noWalk || []).some(([x0, x1, z0, z1]) => x > x0 - R && x < x1 + R && z > z0 - R && z < z1 + R)) return false;
   if (blocked.some((b) => b.w > 0 && Math.hypot(b.x - x, b.z - z) < b.w + WALKER_R)) return false;
   const onRoad = roadSegs.some(([a, b]) => segDist(x, z, a, b) < ROAD_W / 2);
-  return onRoad || !riverSegs.some(([a, b, w]) => segDist(x, z, a, b) < w / 2 + 0.1);
+  return onRoad || footBridgeSegs().some(([a, b]) => segDist(x, z, a, b) < FOOT_BRIDGE_W / 2 - 0.15) || !riverSegs.some(([a, b, w]) => segDist(x, z, a, b) < w / 2 + 0.1);
 }
 
 // 道ぞいに 建てる：near（地図 px）に いちばん 近い 道を さがし、正面を その 道に 向ける。
@@ -1649,6 +1653,15 @@ function addCyl(x, y, z, rt, rb, h, color, seg) {
         rail.rotation.y = yaw;
       });
     });
+  });
+  // 歩いて わたる 木の 橋（板・けた・手すり）
+  footBridgeSegs().forEach(([a, b]) => {
+    const len = a.distanceTo(b); const yaw = Math.atan2(b.x - a.x, b.z - a.z); const cx = (a.x + b.x) / 2; const cz = (a.z + b.z) / 2;
+    const put = (off, y, w, h, d, color) => { const m = addBox(cx + Math.cos(yaw) * off, y, cz - Math.sin(yaw) * off, w, h, d, color); m.rotation.y = yaw; return m; };
+    put(0, 0.12, FOOT_BRIDGE_W, 0.08, len, '#c49a6c');
+    for (let k = -len / 2 + 0.2; k < len / 2; k += 0.4) { const m = addBox(cx + Math.sin(yaw) * k, 0.165, cz + Math.cos(yaw) * k, FOOT_BRIDGE_W, 0.012, 0.03, '#8a6a46'); m.rotation.y = yaw; } // 板の つぎ目
+    [-1, 1].forEach((sd) => { put(sd * (FOOT_BRIDGE_W / 2 - 0.05), 0.75, 0.07, 0.07, len, '#8a6a46');
+      [-1, 0, 1].forEach((k) => { const m = addBox(cx + Math.cos(yaw) * sd * (FOOT_BRIDGE_W / 2 - 0.05) + Math.sin(yaw) * k * (len / 2 - 0.1), 0.42, cz - Math.sin(yaw) * sd * (FOOT_BRIDGE_W / 2 - 0.05) + Math.cos(yaw) * k * (len / 2 - 0.1), 0.08, 0.7, 0.08, '#8a6a46'); m.rotation.y = yaw; }); });
   });
   // 道
   roadSegs.forEach(([a, b]) => {
@@ -4058,16 +4071,16 @@ const vrReach = { pending: false };
 //   その 場所へ 来てから 部屋の 中で 動いて しまった・向きが 変わって しまった とき用。歩いて いる ときは 自分で 動けるので 使わない
 let vrPlace = null; // { p, yaw, key }：さいごに moveRig で 立った ところ
 const vrPlaceKey = () => state.where + '|' + (state.booth ? booths.indexOf(state.booth) : '') + '|' + (state.play ? state.play.kind + (state.play.at || '') : '');
-function vrRecenter() {
-  if (!renderer.xr.isPresenting) { toast('VR の 中で 使えます'); return; }
-  if (state.where === 'walk' || state.where === 'opening') { toast('歩いて いる ときは ずれません。お店・家・席で 使えます'); return; }
+function vrRecenter(auto) { // auto：ゴーグルを かぶり直した ときに 自動で（歩いて いる ときは だまって 何も しない）
+  if (!renderer.xr.isPresenting) { if (auto !== true) toast('VR の 中で 使えます'); return; }
+  if (state.where === 'walk' || state.where === 'opening') { if (auto !== true) toast('歩いて いる ときは ずれません。お店・家・席で 使えます'); return; }
   const same = vrPlace && vrPlace.key === vrPlaceKey(); // 同じ 場所に いる あいだは 来た ときの 立ち位置へ。ちがえば いまの 体の まん中へ
   const pos = same ? vrPlace.p : rig.position; const yaw = same ? vrPlace.yaw : rig.rotation.y;
   const hy = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y; const ny = yaw - hy;
   const off = new THREE.Vector3(camera.position.x, 0, camera.position.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), ny);
   tween = null; rig.position.set(pos.x - off.x, rig.position.y, pos.z - off.z); rig.rotation.y = ny; look.yaw = 0;
   vrReach.pending = true; // お店の 作業中は、このあと 台に 手が とどく ところまで 出なおす
-  playSfx('pop'); toast('位置を なおしました');
+  if (auto === true) toast('かぶり直したので 位置を そろえました'); else { playSfx('pop'); toast('位置を なおしました'); }
 }
 function moveRig(pos, yaw, pitch, dur, opt) {
   vrReach.pending = true;
@@ -9176,6 +9189,10 @@ vrBtn.addEventListener('click', async () => {
     if (vrEye.mode === 'desk' && !vrEye.desk) setTimeout(vrDeskStart, 1600); // 作業の とちゅうで 入ったら、台に 手が とどく ところへ
     comfort.has = false; if (vrComfort === 'strong') toast('左スティックを たおすと ワープで すすみます（家の 中・島を 見わたして いる ときは、たおし つづけると 歩きに 出ます）。気分が わるく なったら すぐ ゴーグルを はずして 休みましょう'); // VR 酔い対策
     setTimeout(() => toast('左手首の 腕時計に さわると、手首の 上に メニュー・MAP が 出ます（B か Y ボタンでも）'), 800);
+    // ゴーグルを 外して かぶり直すと 立ち位置・向きが ずれる：見える ように もどった とき（と、ゴーグルが 基準を とりなおした とき）に 自動で そろえる
+    let away = false; const refit = () => { setTimeout(() => { if (xrSession !== s) return; if (vrEye.mode === 'auto' || vrEye.mode === 'desk') vrEye.measure = 1; vrRecenter(true); }, 900); }; // 頭の 位置が 落ちつくまで 少し まつ
+    s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'visible') { if (away) { away = false; refit(); } } else if (s.visibilityState === 'hidden') away = true; }); // hidden＝ゴーグルを 外した（メニューを 出しただけ の ときは そろえない）
+    try { const ref = renderer.xr.getReferenceSpace(); if (ref && ref.addEventListener) ref.addEventListener('reset', refit); } catch (e) { /* なくても 続ける */ }
     s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR で入る'; camera.position.set(0, 1.6, 0); });
   } catch (e) { toast('VR を開けませんでした。ヘッドセットのブラウザで開いてください。'); }
 });
