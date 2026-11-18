@@ -203,6 +203,11 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .joblist-head h2 { margin: 0; flex: 1 1 auto; }
 .joblist-head [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .st-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+/* 設定の 見出し（名前・性別・体験の きろく など）は 太字。職員用は 項目ごとに 線と すきまで 区切る */
+[data-st-pane] .field { display: block; font-weight: 700; color: var(--ink); margin: 18px 0 6px; }
+[data-st-pane="staff"] .field { font-size: 17px; margin: 26px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+[data-st-pane="staff"] p { margin: 6px 0 12px; }
+[data-st-pane="staff"] .row { margin-top: 10px !important; }
 .st-foot { position: sticky; bottom: -20px; margin: 16px -22px -20px; padding: 12px 22px 16px; background: var(--paper); border-top: 1px solid var(--line); } /* 保存・とじるは いつも 下に 見える */
 .st-tabs [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .joblist-body { flex: 1 1 auto; overflow: auto; margin-top: 10px; }
