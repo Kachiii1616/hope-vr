@@ -11142,7 +11142,7 @@ function buildRaceCourse() {
   for (let k = 0; k < 6; k++) {
     const z = kcRowZ(k); const y = kcRowY(k);
     put(box(SW, y, SB - z), '#c9c8c0', 0, y / 2, (z + SB) / 2);
-    put(box(SW - 0.4, 0.1, 0.42), '#2f6fc4', 0, y + 0.42, z + 0.4); put(box(SW - 0.4, 0.42, 0.06), '#2f6fc4', 0, y + 0.6, z + 0.64); // いすと せもたれ
+    put(box(SW - 0.4, 0.1, 0.5), '#2f6fc4', 0, y + 0.42, z + 0.42); put(box(SW - 0.4, 0.42, 0.06), '#2f6fc4', 0, y + 0.6, z + 0.7); // いすと せもたれ（せもたれは 観客の 背中の うしろ。体に めりこまない）
     [-1, 1].forEach((sd) => put(box(0.12, 0.42, 0.42), '#8a9aa6', sd * 4, y + 0.21, z + 0.4)); // 通路の 手すり
   }
   put(box(SW + 0.4, 6.2, 0.3), '#e6e2da', 0, 3.1, SB + 0.15); // うしろの かべ
@@ -11184,7 +11184,7 @@ function buildRaceCourse() {
     const dx = Math.abs(x - KC_SEAT.x); const dk = k - KC_SEAT.row;
     const near = (dk === 0 && dx < 2.0) || (Math.abs(dk) === 1 && dx < 1.6) || (dk === -2 && dx < 1.2);
     if (near || Math.abs(Math.abs(x) - 4) < 0.4 || run >= 2 || Math.random() >= 0.5) { run = 0; continue; }
-    run++; seats.push({ x: x + (Math.random() - 0.5) * 0.06, y: kcRowY(k) + 0.47, z: kcRowZ(k) + 0.5, yaw: Math.PI });
+    run++; seats.push({ x: x + (Math.random() - 0.5) * 0.06, y: kcRowY(k) + 0.47, z: kcRowZ(k) + 0.4, yaw: Math.PI }); // 体の 奥ゆきは 前後 約 0.16 m。背中が せもたれ（z + 0.67〜）に とどかない 位置
   } }
   KC.crowd = seatedCrowd(g, seats, 3.6, 0.47); KC.crowdJump = seats.map(() => Math.random() * TAU);
   // パドック（スタンドの 西。土の 周回路・白い さく・まん中の 芝生・北に 見る 台）
