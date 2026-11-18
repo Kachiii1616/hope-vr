@@ -320,6 +320,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       <button id="btn-paid" type="button">お金の かかる 遊び</button>
       <button id="btn-iba" type="button">みんなの 居場所</button>
       <button id="btn-isle" type="button">遊びの島</button>
+      <button id="btn-recenter" type="button" hidden>VR の 位置を なおす</button><!-- VR の 板の HOME に 出す（画面では 出さない） -->
       <button id="btn-install" type="button" hidden>ホーム画面に 追加</button>
       <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
     </div>
@@ -1794,6 +1795,7 @@ JOBS.forEach((job, i) => {
     back: makeButton('島ぜんたいへ', '#3d4a54', 0.56, 0.14),
     again: makeButton('もう一度', job.color, 0.46, 0.14),
     exit: makeButton('外に出る', '#2f7d4f', 0.56, 0.14),
+    home: makeButton('家に 戻る', '#e0662f', 0.56, 0.14), // 外に出るの 下（家が ある ときだけ）
   };
   // しごとを えらぶ ボタン（季節で しごとが かわる お店だけ。冬の しごとの 数だけ）
   if (job.variants) (job.variants.winter.length >= job.variants.summer.length ? job.variants.winter : job.variants.summer).forEach((v, k) => { btns['v' + k] = makeButton(v.work, job.color, 0.78, 0.16); });
@@ -1801,7 +1803,7 @@ JOBS.forEach((job, i) => {
   //（モニターの 左右。店員から 見て 左が はじめる・ヒント、右が もどる）
   const bx = 0.84 * 2.4 * PANEL_SCALE / 2 + 0.06;
   btns.with.position.set(-bx - 0.32, PANEL_Y + 0.17, 0.01); btns.without.position.set(-bx - 0.32, PANEL_Y - 0.03, 0.01);
-  btns.hint.position.set(-bx - 0.32, PANEL_Y - 0.03, 0.01); btns.again.position.set(bx + 0.32, PANEL_Y + 0.17, 0.01); btns.back.position.set(bx + 0.32, PANEL_Y - 0.03, 0.01); btns.exit.position.set(bx + 0.32, PANEL_Y - 0.23, 0.01); btns.quit.position.set(-bx - 0.32, PANEL_Y - 0.23, 0.01); btns.assess.position.set(-bx - 0.32, PANEL_Y - 0.23, 0.01);
+  btns.hint.position.set(-bx - 0.32, PANEL_Y - 0.03, 0.01); btns.again.position.set(bx + 0.32, PANEL_Y + 0.17, 0.01); btns.back.position.set(bx + 0.32, PANEL_Y - 0.03, 0.01); btns.exit.position.set(bx + 0.32, PANEL_Y - 0.23, 0.01); btns.home.position.set(bx + 0.32, PANEL_Y - 0.43, 0.01); btns.quit.position.set(-bx - 0.32, PANEL_Y - 0.23, 0.01); btns.assess.position.set(-bx - 0.32, PANEL_Y - 0.23, 0.01);
   // しごとを えらぶ ボタン：5 つ 以上（冬の 作業所）は 3 つずつ 2 列に
   const vk = Object.keys(btns).filter((k) => /^v\d$/.test(k)); const twoCol = vk.length > 4;
   vk.forEach((k, n) => { const col = twoCol ? 1 - Math.floor(n / 3) : 0; /* 1〜3 が 左の 列（掲示板の 番号と 同じ ならび） */ const row = twoCol ? n % 3 : n; btns[k].position.set(-bx - 0.32 - col * 0.72, PANEL_Y + 0.17 - row * 0.2, 0.01); });
@@ -4052,8 +4054,24 @@ const vrReach = { pending: false };
 // VR：pos・yaw は「頭（目）」を おく ところと 向き。部屋の 中で 立って いる ところが まん中から ずれて いても、頭が pos に 来る ように rig を ずらす。
 //   opt.arrive（ほかの 場所へ 来た とき）は、からだが 大きく（45 度より）横を 向いて いたら、その 向きの 正面に お店が 来る ように まわす。
 //   opt.raw は ずらさない（rig を そのまま 動かす：stepVrReach）
+// VR：立ち位置が ずれた ときに なおす。いまの 場所で 立つ はずの ところ（vrPlace）へ 頭を もどし、頭の 向きを 正面に そろえる。
+//   その 場所へ 来てから 部屋の 中で 動いて しまった・向きが 変わって しまった とき用。歩いて いる ときは 自分で 動けるので 使わない
+let vrPlace = null; // { p, yaw, key }：さいごに moveRig で 立った ところ
+const vrPlaceKey = () => state.where + '|' + (state.booth ? booths.indexOf(state.booth) : '') + '|' + (state.play ? state.play.kind + (state.play.at || '') : '');
+function vrRecenter() {
+  if (!renderer.xr.isPresenting) { toast('VR の 中で 使えます'); return; }
+  if (state.where === 'walk' || state.where === 'opening') { toast('歩いて いる ときは ずれません。お店・家・席で 使えます'); return; }
+  const same = vrPlace && vrPlace.key === vrPlaceKey(); // 同じ 場所に いる あいだは 来た ときの 立ち位置へ。ちがえば いまの 体の まん中へ
+  const pos = same ? vrPlace.p : rig.position; const yaw = same ? vrPlace.yaw : rig.rotation.y;
+  const hy = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ').y; const ny = yaw - hy;
+  const off = new THREE.Vector3(camera.position.x, 0, camera.position.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), ny);
+  tween = null; rig.position.set(pos.x - off.x, rig.position.y, pos.z - off.z); rig.rotation.y = ny; look.yaw = 0;
+  vrReach.pending = true; // お店の 作業中は、このあと 台に 手が とどく ところまで 出なおす
+  playSfx('pop'); toast('位置を なおしました');
+}
 function moveRig(pos, yaw, pitch, dur, opt) {
   vrReach.pending = true;
+  if (!(opt && opt.raw)) vrPlace = { p: pos.clone(), yaw, key: vrPlaceKey() };
   const from = { p: rig.position.clone(), yaw: rig.rotation.y };
   const to = { p: pos.clone(), yaw };
   if (renderer.xr.isPresenting && !(opt && opt.raw)) {
@@ -4215,6 +4233,12 @@ function quitWork() {
   showChoose(); renderHud();
   toast('作業を やめました（きろくは 残りません）');
 }
+// お店から 家へ 戻る（作業の とちゅうなら やめてから）
+function homeFromBooth() {
+  if (!home.group) return;
+  if (state.phase === 'work' || state.phase === 'between') { toast('体験を とちゅうで やめました（きろくは 残りません）'); state.phase = 'choose'; }
+  goHome();
+}
 function exitToWalk() {
   if (state.phase === 'work' || state.phase === 'between') toast('体験を とちゅうで やめました（きろくは 残りません）');
   const b = state.booth; if (!b) return;
@@ -4321,7 +4345,7 @@ window.addEventListener('blur', () => { Object.keys(walkKeys).forEach((k) => { w
 // ===========================================================================
 function setButtons(visibleKeys) {
   const b = state.booth; if (!b) return;
-  const keys = visibleKeys.includes('back') ? visibleKeys.concat('exit') : visibleKeys; // どの 場面でも その 建物の 入口から 外に 出られる
+  const keys = visibleKeys.includes('back') ? visibleKeys.concat('exit', home.group ? 'home' : []) : visibleKeys; // どの 場面でも その 建物の 入口から 外に 出られる・家に 戻れる
   for (const [k, m] of Object.entries(b.btns)) m.visible = keys.includes(k);
 }
 
@@ -8684,6 +8708,7 @@ function handleRay(ray) {
   else if (obj === b.btns.quit) quitWork();
   else if (obj === b.btns.back) goPlaza();
   else if (obj === b.btns.exit) exitToWalk();
+  else if (obj === b.btns.home) homeFromBooth();
   else { const k = Object.keys(b.btns).find((key) => b.btns[key] === obj); if (k && /^v\d$/.test(k)) pickVariant(Number(k.slice(1))); }
   renderHud();
 }
@@ -9496,7 +9521,7 @@ function renderHud() {
     el.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => PLAY_ACTS[b.dataset.act](); });
     return;
   }
-  const exitBtn = '<button type="button" id="h-exit">外に出る</button>';
+  const exitBtn = '<button type="button" id="h-exit">外に出る</button>' + (home.group ? '<button type="button" id="h-gohome">家に 戻る</button>' : '');
   const job = state.booth.job;
   if (state.phase === 'choose' && !isOpen(job)) {
     const want = SEASON_NAME[job.season];
@@ -13238,7 +13263,8 @@ function openSettings() {
       '<div class="field">BGM（場所に 合わせた 曲）</div>' + radio('st-bgm', { on: '流す', off: '流さない' }, bgmOn ? 'on' : 'off')) +
     pane('vr', '<div class="field">VR 酔い対策</div>' + radio('st-comfort', VR_COMFORT, vrComfort) +
       '<div class="field">VR の 目の 高さ</div>' + radio('st-eye', { auto: '自動（すわって いたら 立った 高さに）', stand: '保存を おした ときの 高さを 立った 高さに する', real: '自分の 身長の まま', desk: 'すわって 机で 使う（お店の 作業台を 本物の 机の 高さに あわせる）' }, vrEye.mode) +
-      '<div class="row" style="margin-top:4px"><button type="button" id="st-desk">机の 高さを はかる</button><span style="align-self:center">' + (vrEye.desk ? 'いま ' + Math.round(vrEye.desk * 100) + ' cm' : 'まだ はかって いません') + '</span></div>') +
+      '<div class="field">VR の 位置</div><div class="row" style="margin-top:0"><button type="button" id="st-recenter">位置を なおす</button><span style="align-self:center">立ち位置や 向きが ずれた ときに</span></div>' +
+      '<div class="field">机の 高さ</div><div class="row" style="margin-top:4px"><button type="button" id="st-desk">机の 高さを はかる</button><span style="align-self:center">' + (vrEye.desk ? 'いま ' + Math.round(vrEye.desk * 100) + ' cm' : 'まだ はかって いません') + '</span></div>') +
     pane('staff', '<p>職員さん 向けの ところです。</p>' +
       '<div class="field">体験の きろく</div><p>hope-work の「② 作業体験」と 同じ 項目の きろくを 見る・JSON で 写す。</p><div class="row" style="margin-top:0"><button type="button" id="st-log">きろくを ひらく</button></div>' +
       '<div class="field">スプレッドシートに 保存（デモ）</div><p>gas/Code.gs の ウェブアプリの URL と、利用者ID（本名ではなく 番号など）を 入れると、ほかの 端末でも つづきから あそべます。</p>' +
@@ -13259,6 +13285,7 @@ function openSettings() {
       setSfx(pickVal('st-sfx') !== 'off'); setBgm(pickVal('st-bgm') !== 'off'); setVrEye(pickVal('st-eye') || vrEye.mode); setVrComfort(pickVal('st-comfort') || vrComfort);
       saveProfile(); buildHome(); renderWallet(); closeModal(); renderHud(); toast('保存しました');
     };
+    $('st-recenter').onclick = () => { closeModal(); vrRecenter(); };
     $('st-desk').onclick = () => { setVrEye('desk'); closeModal(); renderHud(); if (vrEye.desk) vrDeskStart(); };
     $('st-log').onclick = () => { closeModal(); toggleLog(true); };
     $('st-look').onclick = () => openLookMaker();
@@ -13447,7 +13474,8 @@ function vrmItems() {
     const items = vrmCollect(document.querySelector('header.hud.top'), [{ t: 'head', text: 'メニュー' }]).filter((it) => !(it.el && (it.el.id === 'btn-settings' || it.el.id === 'btn-menu' || it.el.id === 'btn-season')));
     mp.hidden = was; return items;
   }
-  const out = [{ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる' }]; // HOME：いまの 季節
+  const out = [{ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる', half: true }, // HOME：いまの 季節
+    { t: 'btn', el: $('btn-recenter'), text: '位置を なおす', sub: 'ずれた ときに おす', half: true }];
   if (!$('log').hidden) vrmCollect($('log'), out);
   vrmCollect($('instr'), out);
   return out;
@@ -13916,6 +13944,8 @@ function openPlayList(free) {
   });
 }
 $('btn-work').addEventListener('click', () => openJobList());
+$('btn-recenter').addEventListener('click', vrRecenter);
+$('instr').addEventListener('click', (e) => { if (e.target.closest('#h-gohome')) homeFromBooth(); }); // お店の カードの「家に 戻る」（どの 場面の カードでも 同じ）
 $('btn-rehab').addEventListener('click', rehabChipGo);
 $('btn-free').addEventListener('click', () => openPlayList(true));
 $('btn-paid').addEventListener('click', () => openPlayList(false));
