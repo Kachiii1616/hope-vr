@@ -232,6 +232,35 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
 .shop-grid .item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
 .shop-grid .item b { font-size: 15px; }
 .shop-grid .item span { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+/* 家の 左下の カード：たてに 5 つ */
+.home-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.home-menu button { text-align: left; padding: 8px 12px; }
+.home-menu #h-up { grid-column: 1 / -1; }
+.home-menu button small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-soft); }
+.home-menu button.primary small { color: inherit; }
+/* 本（遊びの書・バッジ帳）：表紙の 色の ふちの 中に、左右 2 ページの 紙。紙の 色は 明るい まま（暗い 画面でも 本は 本の 色） */
+.modal-card.book { width: min(860px, 100%); background: var(--cover, #6b4a2e); border-color: rgba(0,0,0,.25); padding: 14px 14px 16px; border-radius: 14px 18px 18px 14px; box-shadow: inset 8px 0 0 rgba(0,0,0,.18), 0 16px 48px rgba(0,0,0,.35); }
+.book-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 2px 8px 10px 14px; color: #fffaf0; }
+.modal-card.book .book-head h2 { margin: 0; color: #fffaf0; letter-spacing: .06em; }
+.book-head span { font-size: 13px; opacity: .9; }
+.book-spread { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: #fbf6e9; color: #2b2420; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.book-spread::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 16px); width: 32px; pointer-events: none; background: linear-gradient(to right, transparent, rgba(60,40,20,.16) 46%, rgba(60,40,20,.3) 50%, rgba(60,40,20,.16) 54%, transparent); }
+.book-page { position: relative; min-height: 330px; padding: 20px 26px 34px; box-sizing: border-box; min-width: 0; }
+.book-page h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 18px; padding-bottom: 6px; border-bottom: 2px solid var(--cover, #6b4a2e); }
+.modal-card.book .book-page p { color: #5a4f45; margin: 6px 0 10px; }
+.modal-card.book .book-page .book-big { font-size: 18px; color: #2b2420; } .book-big b { font-size: 34px; }
+.book-page button { background: #fffdf6; color: #2b2420; border-color: #d9cdb4; }
+.book-page .pick-list button small { color: #6b5f52; }
+.book-no { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 12px; color: #9a8c78; }
+.book-rule { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.book-badge { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px dashed #d9cdb4; }
+.book-badge i { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 5px solid; box-sizing: border-box; display: grid; place-items: center; font-style: normal; font-weight: 700; color: #ffffff; font-size: 17px; }
+.book-badge b { display: block; } .book-badge small { display: block; font-size: 12px; color: #6b5f52; }
+.modal-card.book .book-foot { margin-top: 12px; justify-content: center; }
+.book-foot button { background: #fffdf6; color: #2b2420; border-color: transparent; }
+.book-foot button.primary { background: #2b2420; color: #fffaf0; }
+.book-foot button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 640px) { .book-spread { grid-template-columns: 1fr; } .book-spread::after { display: none; } .book-page { min-height: 0; } .book-page + .book-page { border-top: 1px dashed #d9cdb4; } }
 .badge-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
 .badge-table td, .badge-table th { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); }
 .medal { display: inline-block; min-width: 2.4em; text-align: center; border-radius: 999px; padding: 1px 8px; font-weight: 700; color: #1f2a33; }
@@ -3517,9 +3546,9 @@ const CATALOG = [
   { id: 'rug', name: 'ラグ', price: 400, badges: 2, at: [0, 0.105, 0.2], ry: 0 },
   { id: 'lamp', name: 'スタンドライト', price: 500, badges: 3, at: [1.85, 0, -1.6], ry: 0 },
   { id: 'picture', name: '海の 絵', price: 600, badges: 4, at: [-2.16, 1.6, -0.6], ry: Math.PI / 2 },
-  { id: 'shelf', name: '本だな', price: 800, badges: 6, at: [1.95, 0, 1.15], ry: -Math.PI / 2 },
+  { id: 'shelf', name: '本だな', price: 800, badges: 6, at: [1.95, 0, 1.35], ry: -Math.PI / 2 },
   { id: 'sofa', name: 'ソファ', price: 1200, badges: 8, at: [-1.72, 0, -0.6], ry: Math.PI / 2 },
-  { id: 'tv', name: 'テレビ', price: 1500, badges: 10, at: [1.9, 0, -0.2], ry: -Math.PI / 2 },
+  { id: 'tv', name: 'テレビ', price: 1500, badges: 10, at: [1.9, 0, -0.75], ry: -Math.PI / 2 }, // 右の かべの まん中は 勉強机（buildHomeDesk）
   { id: 'bed', name: 'ベッド', price: 2000, badges: 12, at: [-1.5, 0, 1.15], ry: 0 },
 ];
 const FURNITURE = {
@@ -3639,10 +3668,11 @@ function avatar(look) {
 // ---- 家の 段階。はじめは テント。お金（バッジのみ モードは バッジの 数）で 1 だんずつ 建てかえる
 //   中の 広さ・家具の 場所は どの 段階も 同じ。外の 見た目だけ かわる
 const HOME_LEVELS = [
-  { name: 'テント', price: 0, badges: 0, wall: '#f7efd8', roof: '#f07a32', floor: '#9aa58a', pin: '#e0662f' },
-  { name: '小屋', price: 1500, badges: 3, wall: '#c49565', roof: '#5b4636', floor: '#c9a27a', pin: '#8a6440' },
-  { name: '家', price: 4000, badges: 7, wall: '#f6efe2', roof: '#c8463d', floor: '#c9a27a', pin: '#c8463d' },
-  { name: '大きな 家', price: 8000, badges: 12, wall: '#f4f0e8', roof: '#3f5670', floor: '#b88a5e', pin: '#3f5670' },
+  // W・D は 家の はば・奥ゆき（m）。建てかえる たびに 広く なる
+  { name: 'テント', price: 0, badges: 0, wall: '#f7efd8', roof: '#f07a32', floor: '#9aa58a', pin: '#e0662f', W: 3.6, D: 3.6 },
+  { name: '小屋', price: 1500, badges: 3, wall: '#c49565', roof: '#5b4636', floor: '#c9a27a', pin: '#8a6440', W: 4.0, D: 3.8 },
+  { name: '家', price: 4000, badges: 7, wall: '#f6efe2', roof: '#c8463d', floor: '#c9a27a', pin: '#c8463d', W: 4.4, D: 4.0 },
+  { name: '大きな 家', price: 8000, badges: 12, wall: '#f4f0e8', roof: '#3f5670', floor: '#b88a5e', pin: '#3f5670', W: 5.4, D: 4.8 },
 ];
 // 段階が ない 記録（テントより 前に つくった 家）は「家」の まま
 const homeLv = () => (profile ? Math.min(HOME_LEVELS.length - 1, profile.homeLv === undefined ? 2 : profile.homeLv) : 0);
@@ -3669,29 +3699,33 @@ function upgradeHome() {
 function paintUpgrade() {
   const g = home.group; if (!g || !home.btns) return;
   ['up', 'yes', 'no'].forEach((k) => { if (home.btns[k]) { g.remove(home.btns[k]); home.btns[k].material.map.dispose(); home.btns[k].material.dispose(); delete home.btns[k]; } });
-  const L = nextHome(); const x = -1.72; const z = -home.HD / 2 + 0.07;
-  const put = (k, m, y) => { m.position.set(x, y, z); m.scale.setScalar(0.8); g.add(m); home.btns[k] = m; };
+  const L = nextHome(); const x = -(home.HW / 2 - 0.48); const z = -home.HD / 2 + 0.07;
+  const put = (k, m, y) => { m.position.set(x, y, z); m.scale.setScalar(0.8 * (home.bs || 1)); g.add(m); home.btns[k] = m; };
   if (!L) { put('up', makeButton('いちばん 大きな 家', '#9aa4ab', 0.66, 0.14), 2.4); return; }
   if (home.upAsk) { put('yes', makeButton(L.name + 'に 建てかえる', '#e0662f', 0.66, 0.14), 2.4); put('no', makeButton('やめる', '#55626d', 0.66, 0.14), 2.18); return; }
   put('up', makeButton('建てかえ：' + L.name + ' ' + homeCost(L), homeCan(L) ? '#e0662f' : '#9aa4ab', 0.66, 0.14), 2.4);
 }
 // ---- 家（外観と 中）。引っ越しの ときは 建てなおす
-const home = { upAsk: false, group: null, site: null, door: null, front: null, yaw: 0, HD: 4.0, board: null, inner: null, plate: null, pin: null, btns: null, clickables: [] };
+const home = { upAsk: false, group: null, site: null, door: null, front: null, yaw: 0, HW: 4.4, HD: 4.0, board: null, inner: null, plate: null, pin: null, btns: null, clickables: [] };
+// 家の 中の 置き場所：座標は 4.4 × 4.0 の 家（「家」）で 決めて ある。かべぎわ（はしから 1.2 m より 近い）の 物は かべからの きょりを 保ち、まん中の 物は 広さに 合わせて ずらす
+const homeX = (x) => (Math.abs(x) > 1 ? Math.sign(x) * (home.HW / 2 - (2.2 - Math.abs(x))) : x * home.HW / 4.4);
+const homeZ = (z) => (Math.abs(z) > 0.8 ? Math.sign(z) * (home.HD / 2 - (2.0 - Math.abs(z))) : z * home.HD / 4.0);
 function buildHome() {
   if (home.group) { scene.remove(home.group); home.clickables.forEach((m) => { const k = plazaClickables.indexOf(m); if (k >= 0) plazaClickables.splice(k, 1); }); }
   if (home.pin) { scene.remove(home.pin); const k = overviewOnly.indexOf(home.pin); if (k >= 0) overviewOnly.splice(k, 1); }
   if (home.site) home.site.blk.w = 0;
   home.group = null; home.site = null; home.door = null; home.clickables = [];
   if (!profile || !profile.home || !HOME_SITES[profile.home]) return;
-  const site = HOME_SITES[profile.home]; site.blk.w = 2.6; home.site = site;
-  const yaw = FACE[site.face]; const HW = 4.4; const HD = home.HD; const WH = 2.8;
+  const site = HOME_SITES[profile.home]; home.site = site;
+  home.HW = HOME_LEVELS[homeLv()].W; home.HD = HOME_LEVELS[homeLv()].D; site.blk.w = Math.max(home.HW, home.HD) / 2 + 0.4; // 歩く ときに ぶつかる 広さも 家に 合わせる
+  const yaw = FACE[site.face]; const HW = home.HW; const HD = home.HD; const WH = 2.8;
   const g = new THREE.Group(); g.position.copy(toWorld(...site.at)); g.rotation.y = yaw; scene.add(g); g.updateMatrixWorld(true); // すぐに 中へ 入れるよう 位置を 確定
   home.group = g; home.yaw = yaw; home.front = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
   home.door = g.position.clone().addScaledVector(home.front, HD / 2 + 1.2);
   const add = (geo, m, x, y, z, click) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); if (click) { o.userData.home = true; home.clickables.push(o); plazaClickables.push(o); } return o; };
   const lv = homeLv(); const L = HOME_LEVELS[lv]; const doorW = 1.2; const sideW = (HW - doorW) / 2;
   const wall = () => mat(L.wall);
-  // 床・壁（入口と 窓）。中の 広さは どの 段階も 同じ（家具・掲示板の 場所を かえない）
+  // 床・壁（入口と 窓）。広さは 段階ごとに ちがう（HOME_LEVELS の W・D）。中の 物は homeX・homeZ で かべに 合わせて 置く
   add(new THREE.PlaneGeometry(HW, HD), mat(L.floor), 0, 0.1, 0).rotation.x = -Math.PI / 2;
   add(new THREE.BoxGeometry(HW, WH, 0.1), wall(), 0, WH / 2, -HD / 2, true);
   [-1, 1].forEach((sd) => add(new THREE.BoxGeometry(0.1, WH, HD), wall(), sd * HW / 2, WH / 2, 0, true));
@@ -3738,12 +3772,12 @@ function buildHome() {
       gable(WH, 1.2, 0.3, L.roof, L.wall);
       add(new THREE.CylinderGeometry(0.09, 0.09, 1.4, 10), mat('#4a4f55', { metalness: 0.5 }), 1.3, WH + 0.9, -0.8, true);
     } else if (lv === 2) {
-      const roof = add(new THREE.ConeGeometry(3.4, 1.6, 4), mat(L.roof), 0, WH + 0.8, 0, true); roof.rotation.y = Math.PI / 4;
+      const roof = add(new THREE.ConeGeometry(3.4, 1.6, 4), mat(L.roof), 0, WH + 0.8, 0, true); roof.rotation.y = Math.PI / 4; roof.scale.set(HW / 4.4, 1, HD / 4.0);
     } else {
       // 大きな家：2 階・切妻の 屋根・えんとつ・花だん・ポーチの あかり・ポスト
       const W2 = 2.0;
       add(new THREE.BoxGeometry(HW + 0.1, W2, HD + 0.1), mat(L.wall), 0, WH + W2 / 2, 0, true);
-      [-1, 0, 1].forEach((i) => add(new THREE.PlaneGeometry(0.8, 0.8), mat('#bfe3f2', { emissive: '#3d6f85', emissiveIntensity: 0.15 }), i * 1.4, WH + 1.0, HD / 2 + 0.06));
+      [-1, 0, 1].forEach((i) => add(new THREE.PlaneGeometry(0.8, 0.8), mat('#bfe3f2', { emissive: '#3d6f85', emissiveIntensity: 0.15 }), i * HW * 0.32, WH + 1.0, HD / 2 + 0.06));
       add(new THREE.BoxGeometry(HW + 0.3, 0.1, 0.5), mat('#fbfaf6'), 0, WH + 0.05, HD / 2 + 0.3);
       gable(WH + W2, 1.4, 0.35, L.roof, L.wall);
       add(new THREE.BoxGeometry(0.45, 1.6, 0.45), mat('#9e5a44'), -1.2, WH + W2 + 1.1, -0.9, true);
@@ -3753,22 +3787,23 @@ function buildHome() {
         add(new THREE.SphereGeometry(0.08, 10, 8), mat('#fff1c2', { emissive: '#ffd27a', emissiveIntensity: 0.9 }), sd * (doorW / 2 + 0.25), 2.05, HD / 2 + 0.1);
       });
       add(new THREE.BoxGeometry(1.6, 0.12, 0.8), mat('#c9c2b4'), 0, 0.06, HD / 2 + 0.45);
-      add(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 6), mat('#3d4a54'), 1.9, 0.5, HD / 2 + 1.0);
-      add(new THREE.BoxGeometry(0.3, 0.22, 0.4), mat('#c8463d'), 1.9, 1.1, HD / 2 + 1.0);
+      add(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 6), mat('#3d4a54'), HW / 2 - 0.3, 0.5, HD / 2 + 1.0);
+      add(new THREE.BoxGeometry(0.3, 0.22, 0.4), mat('#c8463d'), HW / 2 - 0.3, 1.1, HD / 2 + 1.0);
     }
     add(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 20), mat('#fff8e0', { emissive: '#fff1c2', emissiveIntensity: 0.8 }), 0, WH - 0.06, 0);
   }
   // 表札
   home.plate = new Board(1.4, 0.32, 300); home.plate.mesh.position.set(0, 2.45, HD / 2 + 0.07); g.add(home.plate.mesh);
   // 中：バッジの 掲示板・トロフィーの たな・自分の 姿・家具
-  home.board = new Board(2.6, 1.3, 400); home.board.mesh.position.set(0, 1.75, -HD / 2 + 0.06); g.add(home.board.mesh);
+  const bs = Math.min(1, (HW - 1.3) / 3.1); home.bs = bs; // せまい 家では 掲示板と 左右の ボタンを 小さく
+  home.board = new Board(2.6, 1.3, 400); home.board.mesh.position.set(0, 1.75, -HD / 2 + 0.06); home.board.mesh.scale.setScalar(bs); g.add(home.board.mesh);
   add(new THREE.BoxGeometry(1.7, 0.06, 0.34), mat('#8a6a46'), 0, 0.88, -HD / 2 + 0.22);
   [-0.75, 0.75].forEach((x) => add(new THREE.BoxGeometry(0.06, 0.85, 0.3), mat('#8a6a46'), x, 0.45, -HD / 2 + 0.22));
   home.inner = new THREE.Group(); g.add(home.inner);
   // VR でも 押せる ボタン（掲示板の 右）
   home.btns = { out: makeButton('外に出る', '#2f7d4f', 0.56, 0.14), plaza: makeButton('島ぜんたいへ', '#3d4a54', 0.56, 0.14) };
-  home.btns.out.position.set(1.72, 2.4, -HD / 2 + 0.07); home.btns.plaza.position.set(1.72, 2.18, -HD / 2 + 0.07);
-  Object.values(home.btns).forEach((m) => { m.scale.setScalar(0.8); g.add(m); });
+  home.btns.out.position.set(HW / 2 - 0.48, 2.4, -HD / 2 + 0.07); home.btns.plaza.position.set(HW / 2 - 0.48, 2.18, -HD / 2 + 0.07);
+  Object.values(home.btns).forEach((m) => { m.scale.setScalar(0.8 * bs); g.add(m); });
   home.upAsk = false; paintUpgrade(); // 左がわに 建てかえの ボタン
   // 島ぜんたいから 見える 目印
   home.pin = overviewSign('わたしの ' + homeName(), profile.name + 'さん・' + site.name, HOME_LEVELS[homeLv()].pin, 6);
@@ -3822,25 +3857,62 @@ function doLeisure(id) {
   l.go();
 }
 function goBeach() { const q = seasonal.parasols[0]; rig.position.set(q.x + 1, 0, q.z); }
-// 家の 右の かべに 余暇の 板（2 れつ。ボタンを おすと その あそびへ）
-function buildLeisureWall() {
-  if (home.leisure) home.group.remove(home.leisure);
-  const g = new THREE.Group(); home.group.add(g); home.leisure = g; home.leisureBtns = [];
-  const X = 4.4 / 2 - 0.07; const board = new Board(2.9, 1.75, 300);
-  board.draw((ctx, W, H) => {
-    ctx.fillStyle = '#fffdf8'; roundRect(ctx, 0, 0, W, H, 24); ctx.fill();
-    ctx.fillStyle = '#1f2a33'; ctx.font = '700 ' + Math.round(H * 0.11) + 'px ' + FONT_DISPLAY; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('よかの すごしかた（' + SEASON_NAME[season] + '）', W / 2, H * 0.09);
-    [['お金が かからない', '#2f7d4f', 0.25], ['お金が かかる', '#e0662f', 0.75]].forEach(([t, c, u]) => { ctx.fillStyle = c; roundRect(ctx, W * (u - 0.23), H * 0.17, W * 0.46, H * 0.12, 14); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + Math.round(H * 0.08) + 'px ' + FONT_BODY; ctx.fillText(t, W * u, H * 0.235); });
+// 家の 右の かべぎわに 勉強机。机の 上に「遊びの書」（よかの すごしかた）と「バッジ帳」。本を えらぶと ひらいて、中から えらべる
+//   机は ローカルで +z が 部屋がわ（いすの がわ）。かべの 上の 札も おせる（VR で ゆびさしやすい）
+const HOME_BOOKS = { play: { name: '遊びの書', color: '#2f7d4f', x: -0.17 }, badge: { name: 'バッジ帳', color: '#b3402f', x: 0.17 } };
+function buildHomeDesk() {
+  if (home.desk) home.group.remove(home.desk);
+  const g = new THREE.Group(); home.group.add(g); home.desk = g; home.deskClick = []; home.books = {};
+  g.position.set(home.HW / 2 - 0.36, 0.1, homeZ(0.3)); g.rotation.y = -Math.PI / 2;
+  const wood = '#a9794a'; const dark = '#7a5636';
+  part(g, box(0.78, 0.04, 0.5), wood, 0, 0.72, 0); // 天板
+  [[-0.35, -0.21], [0.35, -0.21], [-0.35, 0.21], [0.35, 0.21]].forEach(([x, z]) => part(g, box(0.05, 0.7, 0.05), dark, x, 0.35, z));
+  part(g, box(0.72, 0.3, 0.03), dark, 0, 0.55, -0.22); part(g, box(0.3, 0.12, 0.44), wood, 0.2, 0.63, 0); // うしろの 板・引き出し
+  part(g, ball(0.015, 8, 6), '#e3b23c', 0.2, 0.63, 0.23);
+  // いす
+  part(g, box(0.36, 0.04, 0.34), wood, 0, 0.44, 0.5); [[-0.15, 0.36], [0.15, 0.36], [-0.15, 0.64], [0.15, 0.64]].forEach(([x, z]) => part(g, box(0.04, 0.42, 0.04), dark, x, 0.21, z));
+  part(g, box(0.36, 0.4, 0.04), wood, 0, 0.7, 0.66);
+  // 卓上ライト・えんぴつ立て
+  part(g, cyl(0.05, 0.06, 0.02, 12), '#3d4a54', -0.33, 0.75, -0.17); part(g, cyl(0.008, 0.008, 0.26, 6), '#3d4a54', -0.33, 0.88, -0.17);
+  part(g, cyl(0.04, 0.07, 0.08, 12), '#fff1c2', -0.3, 1.0, -0.13, { emissive: '#ffd27a', emissiveIntensity: 0.8 }).rotation.x = 0.5;
+  part(g, cyl(0.03, 0.03, 0.08, 10), '#3c7fc4', 0.34, 0.78, -0.18); [['#e0662f', -0.008], ['#e3b23c', 0.008]].forEach(([c, x]) => part(g, cyl(0.005, 0.005, 0.12, 5), c, 0.34 + x, 0.84, -0.18));
+  Object.entries(HOME_BOOKS).forEach(([k, B]) => {
+    const act = (o) => { o.userData.homeAct = k; home.deskClick.push(o); return o; };
+    // とじた 本（表紙に 名前）
+    const shut = new THREE.Group(); shut.position.set(B.x, 0.74, 0.04); shut.rotation.y = k === 'play' ? 0.12 : -0.1; g.add(shut);
+    act(part(shut, box(0.26, 0.045, 0.34), B.color, 0, 0.0225, 0)); part(shut, box(0.24, 0.035, 0.32), '#fbf6e9', 0.006, 0.0225, 0); part(shut, box(0.26, 0.006, 0.34), B.color, 0, 0.045, 0);
+    const title = textPlate(B.name, 0.2, 0.07, '#fbf6e9', B.color); title.rotation.x = -Math.PI / 2; title.position.set(0, 0.0495, -0.05); shut.add(title);
+    // ひらいた 本（机の まん中に ひろげる。左右の ページ）
+    const open = new THREE.Group(); open.position.set(0, 0.745, 0.05); open.visible = false; g.add(open);
+    part(open, box(0.56, 0.012, 0.36), B.color, 0, 0.006, 0);
+    [-1, 1].forEach((sd) => { const pg = part(open, box(0.26, 0.03, 0.33), '#fbf6e9', sd * 0.135, 0.028, 0); pg.rotation.z = -sd * 0.07;
+      for (let i = 0; i < 6; i++) part(open, box(0.2, 0.002, 0.012), i === 0 ? B.color : '#b9ad96', sd * 0.135, 0.046, -0.12 + i * 0.045).rotation.z = -sd * 0.07; });
+    home.books[k] = { shut, open };
+    // かべの 札（おすと 本が ひらく）
+    const tag = act(makeButton(B.name + 'を ひらく', B.color, 0.62, 0.14)); tag.scale.setScalar(0.8); tag.position.set(0, 1.42 + (k === 'play' ? 0.09 : -0.09), -0.3); g.add(tag);
   });
-  board.mesh.position.set(X, 1.86, -0.2); board.mesh.rotation.y = -Math.PI / 2; g.add(board.mesh);
-  const cols = { free: LEISURE.filter((l) => leisureFree(l) && l.ok()), paid: LEISURE.filter((l) => !leisureFree(l) && l.ok()) };
-  Object.entries(cols).forEach(([k, list]) => list.forEach((l, n) => {
-    const text = l.name + (l.label ? '（' + l.label + '）' : '');
-    const btn = makeButton(text, k === 'free' ? '#2f7d4f' : '#e0662f', 1.25, 0.14);
-    btn.position.set(X - 0.01, 2.06 - n * 0.16, -0.2 + (k === 'free' ? -0.725 : 0.725)); btn.rotation.y = -Math.PI / 2; btn.userData.leisure = l.id;
-    g.add(btn); home.leisureBtns.push(btn);
-  }));
+  setHomeBook(home.bookOpen && !modal.hidden ? home.bookOpen : null);
+}
+// 机の 上の 本を ひらく・とじる（k は 'play'・'badge'・null）。ひらいて いる あいだは もう 1 さつを 机の はしへ よせる
+function setHomeBook(k) {
+  home.bookOpen = k || null; if (!home.books) return;
+  Object.entries(home.books).forEach(([id, b]) => { b.open.visible = id === k; b.shut.visible = id !== k; b.shut.position.x = k && id !== k ? 0.3 : HOME_BOOKS[id].x; b.shut.position.z = k && id !== k ? -0.14 : 0.04; b.shut.scale.setScalar(k && id !== k ? 0.6 : 1); });
+}
+// 遊びの書：ひらいた 本の 左の ページに お金の かからない 遊び、右の ページに お金の かかる 遊び。季節に 合う ものだけ
+function openPlayBook() {
+  if (!profile) return;
+  modal.dataset.closable = '1'; modalCard.classList.add('book'); modalCard.style.setProperty('--cover', HOME_BOOKS.play.color);
+  const page = (t, free, no) => '<div class="book-page"><h3>' + t + '</h3><div class="pick-list">' +
+    LEISURE.filter((l) => leisureFree(l) === free && l.ok()).map((l) => '<button type="button" data-leisure="' + l.id + '"><span><b>' + esc(l.name) + '</b>' + (l.label ? '<small>' + esc(l.label) + '</small>' : '') + '</span></button>').join('') +
+    '</div><div class="book-no">' + no + '</div></div>';
+  openModal('<div class="book-head"><h2>遊びの書（' + SEASON_NAME[season] + '）</h2><span>' + (profile.mode === 'money' ? 'お金 ' + yen(profile.money) : 'バッジのみモード（お金は かかりません）') + '</span></div>' +
+    '<div class="book-spread">' + page('お金の かからない 遊び', true, 1) + page('お金の かかる 遊び', false, 2) + '</div>' +
+    '<div class="row book-foot"><button type="button" id="pb-close">本を とじる</button></div>',
+  (card) => {
+    card.querySelectorAll('[data-leisure]').forEach((btn) => { btn.onclick = () => { closeModal(); doLeisure(btn.dataset.leisure); }; });
+    $('pb-close').onclick = closeModal;
+  });
+  setHomeBook('play');
 }
 function refreshHome() {
   if (!home.group || !profile) return;
@@ -3852,12 +3924,12 @@ function refreshHome() {
   const HD = home.HD;
   const t = trophyLevel();
   [['#c7834a', 1, -0.5], ['#b8c2ca', 2, 0], ['#e3b23c', 3, 0.5]].forEach(([c, lv, x]) => { const tr = trophyMesh(c, t < lv); tr.position.set(x, 0.91, -HD / 2 + 0.22); inner.add(tr); });
-  const me = avatar(lookOf(profile)); me.scale.setScalar(4.6); me.position.set(1.35, 0.1, -1.3); me.rotation.y = -0.35; inner.add(me);
+  const me = avatar(lookOf(profile)); me.scale.setScalar(4.6); me.position.set(homeX(1.2), 0.1, homeZ(-1.5)); me.rotation.y = -0.3; inner.add(me);
   CATALOG.forEach((it) => {
     if (!profile.owned.includes(it.id)) return;
-    const m = FURNITURE[it.id](); m.position.set(it.at[0], it.at[1] + (it.id === 'picture' || it.id === 'rug' ? 0 : 0.1), it.at[2]); m.rotation.y = it.ry; inner.add(m);
+    const m = FURNITURE[it.id](); m.position.set(homeX(it.at[0]), it.at[1] + (it.id === 'picture' || it.id === 'rug' ? 0 : 0.1), homeZ(it.at[2])); m.rotation.y = it.ry; inner.add(m);
   });
-  buildLeisureWall();
+  buildHomeDesk();
 }
 function homeStand() { return home.group.localToWorld(new THREE.Vector3(0, 0, home.HD / 2 - 0.7)); }
 
@@ -4314,7 +4386,6 @@ function applySeason() {
 function setSeason(next) {
   if (state.phase === 'work' || state.phase === 'between') { toast('体験が おわってから 季節を かえられます'); return; }
   season = next; applySeason();
-  if (home.group && profile) buildLeisureWall(); // 家の 余暇の 板も 季節に 合わせる
   renderChips(); shownChip = -1; updateChipNav();
   if (state.where === 'booth' && (state.phase === 'choose' || state.phase === 'pick')) { state.variantChosen = false; showChoose(); }
   renderHud();
@@ -8553,7 +8624,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 function currentClickables() {
   if (state.where === 'plaza') return booths.map((b) => b.pin).concat(plazaClickables);
   if (state.where === 'walk') return plazaClickables;
-  if (state.where === 'home') return home.btns ? Object.values(home.btns).concat(home.leisureBtns || []) : [];
+  if (state.where === 'home') return home.btns ? Object.values(home.btns).concat(home.deskClick || []) : [];
   if (state.where === 'play' && state.play && state.play.kind === 'iba') return ibaClickables();
   if (state.where === 'play' && state.play && state.play.kind === 'keiba') return kcClickables();
   if (state.where === 'play' && state.play && state.play.kind === 'casino') return casClickables();
@@ -8578,7 +8649,7 @@ function handleRay(ray) {
   if (obj.userData.furnCancel) { furnShop.selected = null; paintFurnTags(); renderHud(); return; }
   if (obj.userData.furnId) { if (state.where === 'furn') { playSfx(SFX_FURN[obj.userData.furnId] || 'pop'); pickFurn(obj.userData.furnId); } return; }
   if (obj.userData.home) { goHome(); return; }
-  if (state.where === 'home') { if (obj.userData.leisure) doLeisure(obj.userData.leisure); else if (obj === home.btns.out) exitHome(); else if (obj === home.btns.plaza) goPlaza(); else if (obj === home.btns.up) askUpgrade(); else if (obj === home.btns.yes) upgradeHome(); else if (obj === home.btns.no) cancelUpgrade(); return; }
+  if (state.where === 'home') { if (obj.userData.homeAct) { playSfx('pop'); if (obj.userData.homeAct === 'play') openPlayBook(); else openBadgeBook(); } else if (obj === home.btns.out) exitHome(); else if (obj === home.btns.plaza) goPlaza(); else if (obj === home.btns.up) askUpgrade(); else if (obj === home.btns.yes) upgradeHome(); else if (obj === home.btns.no) cancelUpgrade(); return; }
   if (obj.userData.boothIndex !== undefined) { if (state.where === 'plaza' || state.phase !== 'work') goBooth(obj.userData.boothIndex); return; }
   if (obj.userData.slotIndex !== undefined) { onSelectItem(obj.userData.slotIndex); return; }
   const b = state.booth; if (!b) return;
@@ -9360,18 +9431,13 @@ function renderHud() {
   if (state.where === 'home') {
     el.innerHTML = '<span class="tag">' + esc(home.site.name) + '</span><h2>' + esc(profile.name) + 'さんの ' + homeName() + '</h2>' +
       '<div class="meta"><span>バッジ ' + badgeCount() + ' / ' + JOBS.length + '</span>' + (profile.mode === 'money' ? '<span>お金 ' + yen(profile.money) + '</span>' : '') + '<span>トロフィー ' + MEDAL[trophyLevel()] + '</span></div>' +
-      // 建てかえ（テント → 小屋 → 家 → 大きな 家）
-      (() => { const L = nextHome(); if (!L) return '<div class="tag" style="margin-top:8px">いちばん 大きな 家です</div>';
-        return '<div class="tag" style="margin-top:8px">建てかえ（いまは ' + homeName() + '）</div><div class="row" style="margin-top:2px">' + (home.upAsk
-          ? '<button type="button" class="primary" id="h-up-yes">' + esc(L.name) + 'に 建てかえる（' + homeCost(L) + '）</button><button type="button" id="h-up-no">やめる</button>'
-          : '<button type="button" id="h-up"' + (homeCan(L) ? '' : ' aria-disabled="true" style="opacity:0.6"') + '>' + esc(L.name) + 'に 建てかえ<small style="display:block;font-weight:400">' + homeCost(L) + '</small></button>') + '</div>'; })() +
-      '<div class="row"><button type="button" class="primary" id="h-out">外に出る</button><button type="button" id="h-badges">バッジ帳</button><button type="button" id="h-look">キャラメイク</button><button type="button" id="h-move">引っ越し</button><button type="button" id="h-plaza">島ぜんたい</button></div>' +
-      // 余暇の すごしかた（お金が かからない・かかる）
-      [['お金が かからない よか', true], ['お金が かかる よか', false]].map(([t, free]) => '<div class="tag" style="margin-top:8px">' + t + '</div><div class="row" style="margin-top:2px">' +
-        LEISURE.filter((l) => leisureFree(l) === free && l.ok()).map((l) => '<button type="button" data-leisure="' + l.id + '">' + esc(l.name) + (l.label ? '<small style="display:block;font-weight:400">' + esc(l.label) + '</small>' : '') + '</button>').join('') + '</div>').join('');
-    $('h-out').onclick = exitHome; $('h-badges').onclick = openBadgeBook; $('h-plaza').onclick = goPlaza; $('h-look').onclick = () => openLookMaker(); $('h-move').onclick = () => openAreaPicker(false);
+      // 家の 中で できる こと は 5 つだけ：建てかえ・引っ越し・バッジ帳・遊びの書・外に出る（キャラメイクは 設定、島ぜんたいは MAP）
+      (() => { const L = nextHome();
+        if (L && home.upAsk) return '<div class="tag" style="margin-top:8px">' + esc(L.name) + 'に 建てかえますか？（' + homeCost(L) + '）</div><div class="row" style="margin-top:2px"><button type="button" class="primary" id="h-up-yes">建てかえる</button><button type="button" id="h-up-no">やめる</button></div>';
+        return '<div class="home-menu"><button type="button" id="h-up"' + (L && homeCan(L) ? '' : ' aria-disabled="true" style="opacity:0.6"') + '>家の 建てかえ<small>' + (L ? esc(L.name) + 'へ（' + homeCost(L) + '）' : 'いちばん 大きな 家です') + '</small></button>' +
+          '<button type="button" id="h-move">引っ越し</button><button type="button" id="h-badges">バッジ帳</button><button type="button" id="h-play">遊びの書</button><button type="button" class="primary" id="h-out">外に出る</button></div>'; })();
+    if ($('h-out')) { $('h-out').onclick = exitHome; $('h-badges').onclick = () => openBadgeBook(); $('h-play').onclick = openPlayBook; $('h-move').onclick = () => openAreaPicker(false); }
     if ($('h-up')) $('h-up').onclick = askUpgrade; if ($('h-up-yes')) $('h-up-yes').onclick = upgradeHome; if ($('h-up-no')) $('h-up-no').onclick = cancelUpgrade;
-    el.querySelectorAll('[data-leisure]').forEach((btn) => { btn.onclick = () => doLeisure(btn.dataset.leisure); });
     return;
   }
   if (state.where === 'walk') {
@@ -12934,7 +13000,7 @@ function openModal(html, mount) {
   if (mount) mount(modalCard);
   const f = modalCard.querySelector('input[type="text"], .primary, button'); if (f) f.focus();
 }
-function closeModal() { modal.hidden = true; modalCard.innerHTML = ''; modalCard.classList.remove('full', 'wide'); modal.classList.remove('full'); }
+function closeModal() { modal.hidden = true; modalCard.innerHTML = ''; modalCard.classList.remove('full', 'wide', 'book'); modal.classList.remove('full'); if (home.bookOpen) setHomeBook(null); }
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden && modal.dataset.closable === '1') closeModal(); });
 const radio = (name, opts, cur) => '<div class="choices" role="radiogroup">' + Object.entries(opts).map(([v, t]) => '<label><input type="radio" name="' + name + '" value="' + v + '"' + (v === cur ? ' checked' : '') + '> ' + t + '</label>').join('') + '</div>';
 const pickVal = (name) => { const el = modalCard.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : null; };
@@ -13218,15 +13284,24 @@ function openJobList(se) {
 }
 $('btn-jobs').addEventListener('click', () => openJobList());
 // バッジ帳（お店ごとの バッジと、つぎの めやす）
-function openBadgeBook() {
+// バッジ帳：本の 形。1 ページめは 表紙うら（名前・数・めやす）、あとは 1 ページに お店 4 つ。左右 2 ページずつ めくる
+let badgePage = 0;
+function openBadgeBook(at) {
   if (!profile) return;
-  modal.dataset.closable = '1';
+  modal.dataset.closable = '1'; modalCard.classList.add('book'); modalCard.style.setProperty('--cover', HOME_BOOKS.badge.color);
   const next = ['最後まで やる（配慮ありでも OK）', 'ミス 1回までで 最後まで', '配慮なしで ミス 0・ヒント 0', 'そろいました'];
-  openModal('<h2>バッジ帳</h2><p>銅：最後まで やる ／ 銀：ミス 1回まで ／ 金：配慮なしで ミス 0・ヒント 0（配慮ありは 銀まで）。全部の お店で そろうと トロフィー。</p>' +
-    '<table class="badge-table"><tr><th>お店</th><th>バッジ</th><th>つぎの めやす</th></tr>' +
-    JOBS.map((j) => { const lv = badgeOf(j.id); return '<tr><td>' + esc(j.name) + '</td><td><span class="medal" style="background:' + MEDAL_COLOR[lv] + '">' + MEDAL[lv] + '</span></td><td>' + next[lv] + '</td></tr>'; }).join('') +
-    '</table><p>トロフィー：' + MEDAL[trophyLevel()] + '</p><div class="row"><button type="button" id="bb-close">とじる</button></div>',
-  () => { $('bb-close').onclick = closeModal; });
+  const PER = 4; const pages = [
+    '<h3>' + esc(profile.name) + 'さんの バッジ帳</h3><p class="book-big">バッジ <b>' + badgeCount() + '</b> / ' + JOBS.length + '</p><p>トロフィー：<span class="medal" style="background:' + MEDAL_COLOR[trophyLevel()] + '">' + MEDAL[trophyLevel()] + '</span></p>' +
+    '<ul class="book-rule"><li><span class="medal" style="background:' + MEDAL_COLOR[1] + '">' + MEDAL[1] + '</span> 最後まで やる</li><li><span class="medal" style="background:' + MEDAL_COLOR[2] + '">' + MEDAL[2] + '</span> ミス 1回まで</li><li><span class="medal" style="background:' + MEDAL_COLOR[3] + '">' + MEDAL[3] + '</span> 配慮なしで ミス 0・ヒント 0</li></ul><p>配慮ありは 銀まで。全部の お店で そろうと トロフィー。</p>'];
+  for (let i = 0; i < JOBS.length; i += PER) pages.push(JOBS.slice(i, i + PER).map((j) => { const lv = badgeOf(j.id);
+    return '<div class="book-badge"><i style="background:' + (lv ? j.color : '#e6e2d6') + ';border-color:' + MEDAL_COLOR[lv] + '">' + (lv ? MEDAL[lv] : '') + '</i><span><b>' + esc(j.name) + '</b><small>' + (lv ? MEDAL[lv] + '　' : 'まだ　') + 'つぎ：' + next[lv] + '</small></span></div>'; }).join(''));
+  const spreads = Math.ceil(pages.length / 2); badgePage = Math.max(0, Math.min(spreads - 1, typeof at === 'number' ? at : 0));
+  const pg = (n) => '<div class="book-page">' + (pages[n] || '') + '<div class="book-no">' + (n + 1) + '</div></div>';
+  openModal('<div class="book-head"><h2>バッジ帳</h2><span>' + (badgePage + 1) + ' / ' + spreads + '</span></div>' +
+    '<div class="book-spread">' + pg(badgePage * 2) + pg(badgePage * 2 + 1) + '</div>' +
+    '<div class="row book-foot"><button type="button" id="bb-prev"' + (badgePage ? '' : ' disabled') + '>◀ まえの ページ</button><button type="button" id="bb-next" class="primary"' + (badgePage < spreads - 1 ? '' : ' disabled') + '>つぎの ページ ▶</button><button type="button" id="bb-close">本を とじる</button></div>',
+  () => { $('bb-close').onclick = closeModal; $('bb-prev').onclick = () => { playSfx('pop'); openBadgeBook(badgePage - 1); }; $('bb-next').onclick = () => { playSfx('pop'); openBadgeBook(badgePage + 1); }; });
+  if (state.where === 'home') setHomeBook('badge');
 }
 
 // 記録
