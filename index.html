@@ -8827,11 +8827,12 @@ const vrHands = [0, 1].map((i) => {
   const box = new THREE.Box3(); const outline = new THREE.Box3Helper(box, new THREE.Color('#ffd23f')); outline.visible = false; scene.add(outline);
   c.addEventListener('connected', (e) => { c.userData.src = e.data; });
   c.addEventListener('disconnected', () => { c.userData.src = null; });
-  return { c, grip, line: c.children.find((o) => o.isLine), hand, fa, ua, elbow, dot, box, outline, touch: null, hover: null, curl: 1 };
+  return { c, grip, line: c.children.find((o) => o.isLine), hand, fa, ua, elbow, dot, box, outline, touch: null, hover: null, curl: 1, point: 0 };
 });
 // 手の かたち：ふだんは グー（コントローラーを にぎって いる）。作業に よって パーに ひらく。
 //   パー：品物に 手を 近づけて さわって いる とき・テーブルを ふく とき・リハビリの「果物タッチ」「風船バレー」（てのひらで さわる・うつ）・ボールを つかむ 前
-//   グー：それ いがい（歩く・ゆびさす・品物や おぜんや カップを 持って いる・ボールを にぎって いる）
+//   ゆびさし：レーザーが えらべる 物（品物・お店・メニュー板・腕時計）に 当たって いる あいだ、人さし指だけ のばす
+//   グー：それ いがい（歩く・品物や おぜんや カップを 持って いる・ボールを にぎって いる）
 function vrHandOpen(h) {
   const c = h.c; if (vrHolding(c)) return false;
   const pl = state.play;
@@ -8842,7 +8843,8 @@ function vrHandOpen(h) {
 }
 function stepVrHandPose(h, dt) {
   const to = vrHandOpen(h) ? 0 : 1; h.curl += (to - h.curl) * Math.min(1, dt * 14); if (Math.abs(to - h.curl) < 0.004) h.curl = to;
-  h.hand.userData.setCurl(h.curl, h.grip.userData.hand === 'left' ? -1 : 1);
+  const pt = h.hover !== null && !vrHolding(h.c) ? 1 : 0; h.point += (pt - h.point) * Math.min(1, dt * 14); if (Math.abs(pt - h.point) < 0.004) h.point = pt;
+  h.hand.userData.setCurl(h.curl, h.grip.userData.hand === 'left' ? -1 : 1, h.point);
 }
 // 二の腕：肩（頭から 下に 0.24 m・横に 0.18 m・少し うしろ）から ひじ（前腕の はし）まで
 const vrArmTmp = { head: new THREE.Vector3(), fwd: new THREE.Vector3(), side: new THREE.Vector3(), sh: new THREE.Vector3(), el: new THREE.Vector3(), d: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
@@ -9658,7 +9660,7 @@ function bananaMesh() {
   part(g, ball(0.013, 8, 6), '#5a4a2a', p1.x + d1.x * 0.004, p1.y + d1.y * 0.004, 0); // 先
   return g;
 }
-function handMesh(color) { // 手（てのひらと ゆび）。userData.setCurl(k, side) で にぎる：k 0＝パー・1＝グー、side は てのひらの 向き（+1＝+y・-1＝-y）
+function handMesh(color) { // 手（てのひらと ゆび）。userData.setCurl(k, side, point) で にぎる：k 0＝パー・1＝グー、side は てのひらの 向き（+1＝+y・-1＝-y）、point 1 で 人さし指だけ のばす（ゆびさし）
   const g = new THREE.Group();
   part(g, box(0.085, 0.03, 0.1), color, 0, 0, 0);
   const fingers = [];
@@ -9668,8 +9670,8 @@ function handMesh(color) { // 手（てのひらと ゆび）。userData.setCurl
     fingers.push([a, b]);
   }
   const th = new THREE.Group(); th.position.set(0.042, 0, 0.005); th.rotation.y = -0.6; g.add(th); part(th, box(0.02, 0.02, 0.05), color, 0.006, 0, -0.025);
-  g.userData.setCurl = (k, side) => {
-    fingers.forEach(([a, b]) => { a.rotation.x = side * 1.45 * k; b.rotation.x = side * 1.6 * k; });
+  g.userData.setCurl = (k, side, point) => {
+    fingers.forEach(([a, b], i) => { const c = i === 3 ? k * (1 - (point || 0)) : k; a.rotation.x = side * 1.45 * c; b.rotation.x = side * 1.6 * c; }); // 3 ばんめ（親指の となり）が 人さし指
     th.rotation.set(0, -0.6 + 0.75 * k, 0); th.position.set(0.042 - 0.008 * k, side * 0.022 * k, 0.005 - 0.02 * k); // 親指は にぎった ゆびの 上に そえる
   };
   return g;
