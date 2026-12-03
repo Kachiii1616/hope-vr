@@ -329,6 +329,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       <button id="btn-isle" type="button">遊びの島</button>
       <button id="btn-album" type="button" hidden>写真（アルバム）</button><!-- 写真を とった あとだけ 出る -->
       <button id="btn-recenter" type="button" hidden>VR の 位置を なおす</button><!-- VR の 板の HOME に 出す（画面では 出さない） -->
+      <button id="btn-vrplay" type="button" hidden>仕事：コントローラー</button><!-- VR の 板の メニューに 出す（コントローラー ⇄ 体を 動かす） -->
       <button id="btn-install" type="button" hidden>ホーム画面に 追加</button>
       <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
     </div>
@@ -1287,6 +1288,19 @@ const VR_COMFORT = { strong: 'つよい（ワープで すすむ。はじめて�
 let vrComfort = 'strong';
 try { const v = localStorage.getItem(VR_COMFORT_KEY); if (v && v in VR_COMFORT) vrComfort = v; } catch (e) { /* noop */ }
 function setVrComfort(v) { if (!(v in VR_COMFORT)) return; vrComfort = v; try { localStorage.setItem(VR_COMFORT_KEY, v); } catch (e) { /* noop */ } }
+// VR の 仕事の しかた。体を 動かす（品物を にぎって 持ち、手を のばして 箱・席・お客さまの 前で はなす）には まわりに 広さが いるので、
+//   ふだんは コントローラーで（ゆびさして トリガーを 引くと、画面で おした ときと 同じく そのまま 進む。せまい 場所・すわって でも できる）
+const VR_PLAY_KEY = 'hope-vr-play';
+const VR_PLAY = { ctrl: 'コントローラーで 仕事（ゆびさして トリガーで えらぶと そのまま 進む。せまい 場所・すわって でも できる）', body: '体を 動かして 仕事（品物を にぎって 持ち、手を のばして 箱・席・お客さまの 前で はなす。まわりに 2 m 四方の 広さが いります）' };
+let vrPlay = 'ctrl';
+try { const v = localStorage.getItem(VR_PLAY_KEY); if (v && v in VR_PLAY) vrPlay = v; } catch (e) { /* noop */ }
+const vrBody = () => vrPlay === 'body';
+function setVrPlay(v) {
+  if (!(v in VR_PLAY) || v === vrPlay) return; vrPlay = v; try { localStorage.setItem(VR_PLAY_KEY, v); } catch (e) { /* noop */ }
+  const b = document.getElementById('btn-vrplay'); if (b) b.textContent = vrPlayLabel();
+  toast(v === 'body' ? '体を 動かす モード：まわりに ぶつかる 物が ない ことを たしかめて ください' : 'コントローラー モード：ゆびさして トリガーで 仕事が できます');
+}
+const vrPlayLabel = () => (vrPlay === 'body' ? '仕事：体を 動かす' : '仕事：コントローラー');
 const vrCalm = () => renderer.xr.isPresenting && vrComfort !== 'light'; // ゆれ・自動の 回転・すべる 移動を やめる
 const vrWarp = () => renderer.xr.isPresenting && vrComfort === 'strong'; // 歩く かわりに ワープ
 const VR_BLINK_MS = 420; // 近くへの 移動の 暗転（暗く なる → 着く → もどる）
@@ -5420,7 +5434,7 @@ function startCare(b, def) {
     carrying: () => carrying }; // VR で 手に 持って 運ぶ ときに 使う（vrTrayGrab）
   state.round = r;
   moveRig(b.group.localToWorld(new THREE.Vector3(CARE.stand[0], 0, CARE.stand[1])), b.yaw + Math.PI, CARE.pitch, s.roundIndex ? 700 : undefined); // 配膳車の 下の だんと 食卓が 見えるように 少し 下を 向く
-  state.feedback = renderer.xr.isPresenting ? { text: 'おぜんを トリガーで にぎって 持ち、左スティックで 歩いて 名札の 席で はなします', kind: 'ok' } : { text: '', kind: '' };
+  state.feedback = renderer.xr.isPresenting && vrBody() ? { text: 'おぜんを トリガーで にぎって 持ち、左スティックで 歩いて 名札の 席で はなします', kind: 'ok' } : { text: '', kind: '' };
   drawWorkBoard(); renderHud();
   if (state.withSupport) speak(def.title + '。最初は、' + stepLabel(def.need[0]) + '。');
 }
@@ -5557,7 +5571,7 @@ function startCafe(b, def) {
           b.group.add(b.panel); b.panel.position.set(0, 0, PANEL_Z); b.panel.rotation.y = Math.PI; b.panel.scale.setScalar(1); b.panelOut = false;
           for (let i = anims.length - 1; i >= 0; i--) if (anims[i].obj === ch) anims.splice(i, 1);
           ch.position.set(0, 0.9, COUNTER_Z - 0.28);
-          const vr = renderer.xr.isPresenting; r.cupReady = true; // VR：ここから カップを 手で 持って わたせる（vrCupGrab）
+          const vr = renderer.xr.isPresenting && vrBody(); r.cupReady = true; // VR：ここから カップを 手で 持って わたせる（vrCupGrab）
           moveRig(b.group.localToWorld(new THREE.Vector3(0, 0, CAFE_HAND.stand)), b.yaw + Math.PI, 0.12, 900); // 前の 台に 手が 届く ところ（画面も VR も 同じ。STAFF_Z（0.8）は うしろの 台の 氷の 箱（z 0.6〜0.94）に かさなる）
           state.feedback = { text: vr ? 'できあがり！ カップを トリガーで 持って、お客さまの 前で はなして わたそう' : 'できあがり！ ふりかえって わたそう', kind: 'ok' }; drawWorkBoard();
         }, k === 'コーヒーマシン' ? 1500 : 800);
@@ -6976,7 +6990,7 @@ function startPicking(b, def) {
   }
   state.round = { def, slots, pos: 0, lastActionAt: performance.now(), hintShown: false, mistakeThisRound: false, paintSlip, inBox: 0, crate,
     ngText: (slot) => (slot.key === 'お客さま' ? 'さきに ' + slipDef.title + 'の ' + (slipDef.what || '持ち物') + 'を そろえよう' : def.handTo ? slipDef.title + 'を たしかめよう' : null) };
-  state.feedback = renderer.xr.isPresenting ? { text: '品物を トリガーで にぎって、箱の 上で（または 箱を ゆびさして）はなします', kind: 'ok' } : { text: '', kind: '' };
+  state.feedback = renderer.xr.isPresenting && vrBody() ? { text: '品物を トリガーで にぎって、箱の 上で（または 箱を ゆびさして）はなします', kind: 'ok' } : { text: '', kind: '' };
   drawWorkBoard();
   renderHud();
   if (state.withSupport) speak(def.title + '。');
@@ -8127,7 +8141,7 @@ function onSelectItem(slotIndex, opt) {
   const r = state.round; if (!r || state.phase !== 'work') return;
   const slot = r.slots[slotIndex]; if (!slot || slot.done) return;
   if (binocView) return; // 双眼鏡を のぞいて いる あいだは えらばない（おろしてから）
-  if (renderer.xr.isPresenting && r.def.layout === 'cafe' && slot.key === 'お客さま' && r.cupReady && !(opt && opt.hand)) { // VR：カップを 手で 持って わたす
+  if (renderer.xr.isPresenting && vrBody() && r.def.layout === 'cafe' && slot.key === 'お客さま' && r.cupReady && !(opt && opt.hand)) { // VR：カップを 手で 持って わたす
     state.feedback = { text: 'カップを トリガーで 持って、お客さまの 前で はなして わたそう', kind: 'ok' }; drawWorkBoard(); renderHud(); return;
   }
   r.lastActionAt = performance.now();
@@ -8759,7 +8773,7 @@ function plazaJump(ray) {
 //   手を 品物に 近づけて にぎる か、品物を ゆびさして にぎる（品物が 手に 来る）。箱の 外で はなすと 品物は もとの 場所へ もどる（ミスには しない）。
 //   ちがう 品物を にぎったら、いままでと 同じく その 場で ミス（ちがう しなものを ひろう）。
 let vrHeld = null; // { r, slot, ctrl, pos, rot }
-const vrPickOn = () => { const r = state.round; return renderer.xr.isPresenting && !!r && r.def.layout === 'picking' && state.phase === 'work' && state.where === 'booth'; };
+const vrPickOn = () => { const r = state.round; return renderer.xr.isPresenting && vrBody() && !!r && r.def.layout === 'picking' && state.phase === 'work' && state.where === 'booth'; };
 function vrPickGrab(c) {
   if (!vrPickOn()) return false;
   if (vrHeld) return true; // もう 片方の 手で 持って いる
@@ -8812,7 +8826,7 @@ function vrPickPutBack(h) {
 // 毎フレーム：持った 品物が 箱の 上に 来たら 箱の ふちを 光らせる。作業が おわった・VR を 出た ときは もとへ もどす
 function stepVrPick() {
   const h = vrHeld; if (!h) return;
-  if (h.r !== state.round || state.phase !== 'work' || !renderer.xr.isPresenting) { vrHeld = null; vrPickPutBack(h); if (h.r.boxRing) h.r.boxRing.visible = false; return; }
+  if (h.r !== state.round || state.phase !== 'work' || !renderer.xr.isPresenting || !vrBody()) { vrHeld = null; vrPickPutBack(h); if (h.r.boxRing) h.r.boxRing.visible = false; return; }
   const r = h.r; const B = PICK_BOX;
   if (!r.boxRing) { r.boxRing = makeGlowRing(); r.boxRing.scale.set(B.w / 0.3 * 1.1, B.d / 0.3 * 1.1, 1); /* 輪は ねかせて あるので 横（x）と おく行き（y） */ r.boxRing.position.set(B.x, 0.93 + B.h, B.z); r.crate.add(r.boxRing); }
   const p = state.booth.workArea.worldToLocal(h.slot.item.getWorldPosition(new THREE.Vector3()));
@@ -8826,7 +8840,7 @@ let vrTray = null; // { r, h（おぜんの holder）, ctrl, hover }
 const vrCareOn = () => { const r = state.round; return renderer.xr.isPresenting && !!r && r.def.layout === 'care' && state.phase === 'work' && state.where === 'booth'; };
 const vrCtrlRay = (c) => { tempMatrix.identity().extractRotation(c.matrixWorld); raycaster.camera = camera; raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld); raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix); return raycaster; };
 function vrTrayGrab(c) {
-  if (!vrCareOn()) return false;
+  if (!vrCareOn() || !vrBody()) return false; // コントローラー モードは 画面と 同じく おぜん → 人の 順に ゆびさす
   if (vrTray) { if (vrTray.ctrl !== c) vrTray.ctrl = c; return true; } // 持って いる おぜんは そのまま（にぎった 手に 持ちかえる）
   const r = state.round; const ray = vrCtrlRay(c); if (vrmHit(ray)) return false;
   const carry = r.carrying && r.carrying();
@@ -8877,7 +8891,7 @@ const CARE_WALK = (x, z) => x > ROOM.x0 + 0.3 && x < ROOM.x1 - 0.3 && z > ROOM.z
   && CARE.seats.every((st) => Math.hypot(st.at[0] - x, st.at[1] - z) > 0.5);
 function stepVrCare(dt) {
   const t = vrTray;
-  if (t && (t.r !== state.round || state.phase !== 'work' || !renderer.xr.isPresenting)) {
+  if (t && (t.r !== state.round || state.phase !== 'work' || !renderer.xr.isPresenting || !vrBody())) {
     vrTray = null; vrTrayHover(t, null);
     if (t.r === state.round && state.phase === 'work') anims.push({ kind: 'box', obj: t.h, from: t.h.position.clone(), to: new THREE.Vector3(...CARE.hand), t0: performance.now() }); // VR を 出た：手もとへ（画面で つづけられる）
   }
@@ -8902,7 +8916,7 @@ function stepVrCare(dt) {
 //   それより 手前で はなしても 落とさず 持った まま。お客さまを ゆびさすだけでは わたさない（onSelectItem）。
 const CAFE_HAND = { stand: 1.5, z: COUNTER_Z, ring: [0, 0.905, COUNTER_Z + 0.25] }; // VR の 立ち位置・わたせる さかい（z）・輪
 let vrCup = null; // { r, ctrl }
-const vrCafeOn = () => { const r = state.round; return renderer.xr.isPresenting && !!r && r.def.layout === 'cafe' && !!r.cupReady && state.phase === 'work' && state.where === 'booth'; };
+const vrCafeOn = () => { const r = state.round; return renderer.xr.isPresenting && vrBody() && !!r && r.def.layout === 'cafe' && !!r.cupReady && state.phase === 'work' && state.where === 'booth'; };
 const vrCupOver = (p) => Math.abs(p.x) < 0.7 && p.z > CAFE_HAND.z && p.z < COUNTER_Z + 0.6 && p.y > 0.85 && p.y < 1.7;
 function vrCupGrab(c) {
   if (!vrCafeOn()) return false;
@@ -8927,7 +8941,7 @@ function vrCupRelease(c) {
 }
 function stepVrCup() {
   const h = vrCup;
-  if (h && (h.r !== state.round || state.phase !== 'work' || !renderer.xr.isPresenting)) {
+  if (h && (h.r !== state.round || state.phase !== 'work' || !renderer.xr.isPresenting || !vrBody())) {
     vrCup = null; if (h.r.cupRing) h.r.cupRing.visible = false;
     if (h.r === state.round && state.phase === 'work') h.r.cup.position.set(0, 0.9, COUNTER_Z - 0.28); // VR を 出た：台に もどす（画面で つづけられる）
     return;
@@ -9215,6 +9229,7 @@ vrBtn.addEventListener('click', async () => {
     if (vrEye.mode === 'desk' && !vrEye.desk) setTimeout(vrDeskStart, 1600); // 作業の とちゅうで 入ったら、台に 手が とどく ところへ
     comfort.has = false; if (vrComfort === 'strong') toast('左スティックを たおすと ワープで すすみます（家の 中・島を 見わたして いる ときは、たおし つづけると 歩きに 出ます）。気分が わるく なったら すぐ ゴーグルを はずして 休みましょう'); // VR 酔い対策
     setTimeout(() => toast('左手首の 腕時計に さわると、手首の 上に メニュー・MAP が 出ます（B か Y ボタンでも）'), 800);
+    setTimeout(() => toast(vrBody() ? '仕事は「体を 動かす」モード（まわりに 広さが いります）。メニューの「仕事：体を 動かす」で コントローラーに かえられます' : '仕事は「コントローラー」モード（ゆびさして トリガー）。体を 動かす ときは メニューの「仕事：コントローラー」を おします'), 4200);
     // ゴーグルを 外して かぶり直すと 立ち位置・向きが ずれる：見える ように もどった とき（と、ゴーグルが 基準を とりなおした とき）に 自動で そろえる
     let away = false; const refit = () => { setTimeout(() => { if (xrSession !== s) return; vrRecenter(true); }, 900); }; // 目の 高さも vrRecenter が はかり直す // 頭の 位置が 落ちつくまで 少し まつ
     s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'visible') { if (away) { away = false; refit(); } } else if (s.visibilityState === 'hidden') away = true; }); // hidden＝ゴーグルを 外した（メニューを 出しただけ の ときは そろえない）
@@ -13456,7 +13471,8 @@ function openSettings() {
       '<p>あそびかたを かえても、いままでの バッジ・お金・家具は のこります。</p>') +
     pane('sound', '<div class="field">効果音（物に さわった ときの 音）</div>' + radio('st-sfx', { on: '鳴らす', off: '鳴らさない' }, sfxOn ? 'on' : 'off') +
       '<div class="field">BGM（場所に 合わせた 曲）</div>' + radio('st-bgm', { on: '流す', off: '流さない' }, bgmOn ? 'on' : 'off')) +
-    pane('vr', '<div class="field">VR 酔い対策</div>' + radio('st-comfort', VR_COMFORT, vrComfort) +
+    pane('vr', '<div class="field">VR の 仕事の しかた</div>' + radio('st-play', VR_PLAY, vrPlay) +
+      '<div class="field">VR 酔い対策</div>' + radio('st-comfort', VR_COMFORT, vrComfort) +
       '<div class="field">VR の 目の 高さ</div>' + radio('st-eye', { auto: '自動（すわって いたら 立った 高さに）', stand: '保存を おした ときの 高さを 立った 高さに する', real: '自分の 身長の まま', desk: 'すわって 机で 使う（お店の 作業台を 本物の 机の 高さに あわせる）' }, vrEye.mode) +
       '<div class="field">高さの 微調整（高すぎる・低すぎる ときに）</div><div class="row" style="margin-top:0"><button type="button" id="st-adj-down" data-vrm-half>▼ 5 cm 低く</button><button type="button" id="st-adj-up" data-vrm-half>▲ 5 cm 高く</button></div>' +
       '<div class="row" style="margin-top:4px"><span id="st-adj-now" style="align-self:center">いま ' + vrAdjText() + '</span><button type="button" id="st-adj-zero">もとに もどす</button></div><p>おすと すぐ かわります（VR の 中で 見ながら あわせられます）。</p>' +
@@ -13479,7 +13495,7 @@ function openSettings() {
     }; });
     $('st-save').onclick = () => {
       profile.name = $('st-name').value.trim() || profile.name; profile.gender = pickVal('st-g') || profile.gender; profile.mode = pickVal('st-m') || profile.mode;
-      setSfx(pickVal('st-sfx') !== 'off'); setBgm(pickVal('st-bgm') !== 'off'); setVrEye(pickVal('st-eye') || vrEye.mode); setVrComfort(pickVal('st-comfort') || vrComfort);
+      setSfx(pickVal('st-sfx') !== 'off'); setBgm(pickVal('st-bgm') !== 'off'); setVrEye(pickVal('st-eye') || vrEye.mode); setVrComfort(pickVal('st-comfort') || vrComfort); setVrPlay(pickVal('st-play') || vrPlay);
       saveProfile(); buildHome(); renderWallet(); closeModal(); renderHud(); toast('保存しました');
     };
     $('st-recenter').onclick = () => { closeModal(); vrRecenter(); };
@@ -13676,7 +13692,8 @@ function vrmItems() {
     const items = vrmCollect(mp, [{ t: 'head', text: 'メニュー' }]).filter((it) => !(it.el && it.el.id === 'btn-settings'));
     mp.hidden = was;
     // 季節と、VR の 位置なおし
-    items.push({ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる', half: true }, { t: 'btn', el: $('btn-recenter'), text: '位置を なおす', sub: '立ち位置・向き・目の 高さ', half: true });
+    items.push({ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる', half: true }, { t: 'btn', el: $('btn-recenter'), text: '位置を なおす', sub: '立ち位置・向き・目の 高さ', half: true },
+      { t: 'btn', el: $('btn-vrplay'), text: vrPlayLabel(), sub: vrBody() ? 'おすと コントローラーで（広さが いらない）' : 'おすと 体を 動かして（広さが いる）' });
     return items;
   }
   return vrmCollect($('instr'), [{ t: 'head', text: 'いまの 場所：' + vrmText($('place').textContent) }]); // HOME：いまの 場所と、そこで えらべる こと
@@ -14146,6 +14163,8 @@ function openPlayList(free) {
 }
 $('btn-work').addEventListener('click', () => openJobList());
 $('btn-recenter').addEventListener('click', vrRecenter);
+$('btn-vrplay').textContent = vrPlayLabel();
+$('btn-vrplay').addEventListener('click', () => { setVrPlay(vrBody() ? 'ctrl' : 'body'); vrMenu.dirty = true; renderHud(); });
 $('btn-album').addEventListener('click', openAlbum);
 $('instr').addEventListener('click', (e) => { if (e.target.closest('#h-gohome')) homeFromBooth(); }); // お店の カードの「家に 戻る」（どの 場面の カードでも 同じ）
 $('btn-rehab').addEventListener('click', rehabChipGo);
@@ -14173,7 +14192,7 @@ $('btn-menu').addEventListener('click', () => setMenuOpen($('menu-panel').hidden
 $('menu-panel').addEventListener('click', (e) => { if (e.target.closest('button')) setMenuOpen(false); });
 document.addEventListener('pointerdown', (e) => { if (!$('menu-panel').hidden && !e.target.closest('.menu-wrap')) setMenuOpen(false); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu-panel').hidden) { setMenuOpen(false); $('btn-menu').focus(); } });
-window.hopeTown = { scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist,
+window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist,
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
   renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
