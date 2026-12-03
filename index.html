@@ -9132,10 +9132,12 @@ function stepVrReach() {
 //   desk：すわって 机で 使う。町や 乗り物は auto と 同じ。お店の 机の 作業の あいだだけ、作業台の 上の 面が 本物の 机の 高さに 来る ように 上げ下げ する
 //     （本物の 机に 手を つくと 作業台に さわれる）。机の 高さは コントローラーを 机に 置いて トリガーで はかる（vrDeskMeasure）
 const VR_EYE = 1.6; const VR_EYE_KEY = 'hope-vr-eye';
+// 自分で えらぶ 高さの 微調整（設定の「高さの 微調整」。どの 目の 高さの 設定にも 上のせ。机に あわせて いる 作業の あいだは 机を 優先）
+const VR_ADJ_MIN = -0.6; const VR_ADJ_MAX = 0.4; const VR_ADJ_STEP = 0.05;
 const VR_DESK_SKIP = VR_REACH_SKIP.concat(['library', 'stock']); // 歩く 作業・高い たなや 床の 物を とる 作業は 机に あわせない
-const vrEye = { mode: 'auto', lift: 0, measure: 0, say: false, desk: 0, measuring: false, deskRound: null, deskLift: null };
-try { const j = JSON.parse(localStorage.getItem(VR_EYE_KEY) || 'null'); if (j && ['auto', 'stand', 'real', 'desk'].includes(j.mode)) { vrEye.mode = j.mode; vrEye.lift = Math.max(-0.4, Math.min(0.9, +j.lift || 0)); vrEye.desk = +j.desk > 0.3 && +j.desk < 1.2 ? +j.desk : 0; } } catch (e) { /* noop */ }
-function saveVrEye() { try { localStorage.setItem(VR_EYE_KEY, JSON.stringify({ mode: vrEye.mode, lift: vrEye.lift, desk: vrEye.desk })); } catch (e) { /* noop */ } }
+const vrEye = { mode: 'auto', lift: 0, adj: 0, measure: 0, say: false, desk: 0, measuring: false, deskRound: null, deskLift: null };
+try { const j = JSON.parse(localStorage.getItem(VR_EYE_KEY) || 'null'); if (j && ['auto', 'stand', 'real', 'desk'].includes(j.mode)) { vrEye.mode = j.mode; vrEye.lift = Math.max(-0.4, Math.min(0.9, +j.lift || 0)); vrEye.desk = +j.desk > 0.3 && +j.desk < 1.2 ? +j.desk : 0; vrEye.adj = Math.max(VR_ADJ_MIN, Math.min(VR_ADJ_MAX, Math.round((+j.adj || 0) * 100) / 100)); } } catch (e) { /* noop */ }
+function saveVrEye() { try { localStorage.setItem(VR_EYE_KEY, JSON.stringify({ mode: vrEye.mode, lift: vrEye.lift, desk: vrEye.desk, adj: vrEye.adj })); } catch (e) { /* noop */ } }
 function setVrEye(mode) {
   const again = mode === 'stand' || mode !== vrEye.mode; vrEye.mode = mode;
   if (mode === 'real') vrEye.lift = 0; else if (again) { vrEye.measure = 1; vrEye.say = renderer.xr.isPresenting; }
@@ -9143,6 +9145,8 @@ function setVrEye(mode) {
   saveVrEye();
   if (mode === 'desk' && !vrEye.desk) vrDeskStart();
 }
+function setVrAdj(v) { vrEye.adj = Math.max(VR_ADJ_MIN, Math.min(VR_ADJ_MAX, Math.round(v * 100) / 100)); saveVrEye(); return vrEye.adj; }
+const vrAdjText = () => vrEye.adj === 0 ? '±0 cm（調整なし）' : (vrEye.adj > 0 ? '+' : '−') + Math.round(Math.abs(vrEye.adj) * 100) + ' cm（' + (vrEye.adj > 0 ? '高く' : '低く') + '）';
 // 机の 高さを はかる：つぎに トリガーを 引いた 手の 高さ（床から）を 机の 高さに する
 function vrDeskStart() {
   if (!renderer.xr.isPresenting) { toast('机の 高さは VR に 入ってから はかります（設定の「机の 高さを はかる」）'); return; }
@@ -9202,7 +9206,7 @@ function stepVrEye() {
     vrEye.say = false;
   }
   const d = vrDeskTarget();
-  const want = d !== null ? d : vrEye.mode === 'real' ? 0 : vrEye.lift;
+  const want = d !== null ? d : (vrEye.mode === 'real' ? 0 : vrEye.lift) + vrEye.adj;
   const cur = vrLift.position.y; vrLift.position.y = Math.abs(want - cur) < 0.003 ? want : cur + (want - cur) * 0.12; // 机に あわせる ときは ゆっくり（0.3 秒 ほど）
 }
 
@@ -13480,6 +13484,8 @@ function openSettings() {
     pane('vr', '<div class="field">VR の 仕事の しかた</div>' + radio('st-play', VR_PLAY, vrPlay) +
       '<div class="field">VR 酔い対策</div>' + radio('st-comfort', VR_COMFORT, vrComfort) +
       '<div class="field">VR の 目の 高さ</div>' + radio('st-eye', { auto: '自動（すわって いたら 立った 高さに）', stand: '保存を おした ときの 高さを 立った 高さに する', real: '自分の 身長の まま', desk: 'すわって 机で 使う（お店の 作業台を 本物の 机の 高さに あわせる）' }, vrEye.mode) +
+      '<div class="field">高さの 微調整（高すぎる・低すぎる ときに）</div><div class="row" style="margin-top:0"><button type="button" id="st-adj-down" data-vrm-half>▼ 5 cm 低く</button><button type="button" id="st-adj-up" data-vrm-half>▲ 5 cm 高く</button></div>' +
+      '<div class="row" style="margin-top:4px"><span id="st-adj-now" style="align-self:center">いま ' + vrAdjText() + '</span><button type="button" id="st-adj-zero">もとに もどす</button></div><p>おすと すぐ かわります（VR の 中で 見ながら あわせられます）。</p>' +
       '<div class="field">VR の 位置</div><div class="row" style="margin-top:0"><button type="button" id="st-recenter">位置を なおす</button><span style="align-self:center">立ち位置や 向きが ずれた ときに</span></div>' +
       '<div class="field">机の 高さ</div><div class="row" style="margin-top:4px"><button type="button" id="st-desk">机の 高さを はかる</button><span style="align-self:center">' + (vrEye.desk ? 'いま ' + Math.round(vrEye.desk * 100) + ' cm' : 'まだ はかって いません') + '</span></div>') +
     pane('staff', '<p>職員さん 向けの ところです。</p>' +
@@ -13503,6 +13509,9 @@ function openSettings() {
       saveProfile(); buildHome(); renderWallet(); closeModal(); renderHud(); toast('保存しました');
     };
     $('st-recenter').onclick = () => { closeModal(); vrRecenter(); };
+    const adj = (v) => { setVrAdj(v); $('st-adj-now').textContent = 'いま ' + vrAdjText(); $('st-adj-down').disabled = vrEye.adj <= VR_ADJ_MIN; $('st-adj-up').disabled = vrEye.adj >= VR_ADJ_MAX; playSfx('pop'); vrMenu.dirty = true; };
+    $('st-adj-down').onclick = () => adj(vrEye.adj - VR_ADJ_STEP); $('st-adj-up').onclick = () => adj(vrEye.adj + VR_ADJ_STEP); $('st-adj-zero').onclick = () => adj(0);
+    $('st-adj-down').disabled = vrEye.adj <= VR_ADJ_MIN; $('st-adj-up').disabled = vrEye.adj >= VR_ADJ_MAX;
     $('st-desk').onclick = () => { setVrEye('desk'); closeModal(); renderHud(); if (vrEye.desk) vrDeskStart(); };
     $('st-log').onclick = () => { closeModal(); toggleLog(true); };
     $('st-look').onclick = () => openLookMaker();
@@ -14197,8 +14206,8 @@ window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, scene, camera, B
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
   renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
-  state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabSpawnFruit, volleyServe, rehabThrowVel, rehabPress, rehabSwipeThrow, rehabThrowVel, dogMesh, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
-  get profile() { return profile; }, quitWork, openJobList, openCafeOrder, sitCafe, endPlay, CAFE_ORDER, doLeisure, LEISURE, home, HOME_LEVELS, upgradeHome, askUpgrade, homeLv, FURN, goFurniture, furnShop, pickFurn, exitFurniture, vrReachShift, vrEye, vrDeskSurface, vrDeskTarget, cheatCover() { const r = state.round; if (r && r.cover) { r.cover.surf.clearAll(); coverProgress(r, 1, performance.now()); } }, seasonal, LAKE, toWorld, nearbyActions, openShop, openBadgeBook, openSettings, openAreaPicker, openLookMaker, lookOf,
+  state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabSpawnFruit, volleyServe, rehabPress, rehabSwipeThrow, rehabThrowVel, dogMesh, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
+  get profile() { return profile; }, quitWork, openJobList, openCafeOrder, sitCafe, endPlay, CAFE_ORDER, doLeisure, LEISURE, home, HOME_LEVELS, upgradeHome, askUpgrade, homeLv, FURN, goFurniture, furnShop, pickFurn, exitFurniture, vrReachShift, vrEye, vrDeskSurface, vrDeskTarget, setVrAdj, cheatCover() { const r = state.round; if (r && r.cover) { r.cover.surf.clearAll(); coverProgress(r, 1, performance.now()); } }, seasonal, LAKE, toWorld, nearbyActions, openShop, openBadgeBook, openSettings, openAreaPicker, openLookMaker, lookOf,
   // テスト用：オープニングを とばして 家を 用意する
   quickStart(homeKey, mode) { profile = { name: 'テスト', gender: 'n', mode: mode || 'money', home: homeKey || 'downtown', homeLv: 0, money: 0, badges: {}, owned: [], since: new Date().toISOString() }; saveProfile(); closeModal(); buildHome(); renderWallet(); goPlaza(); },
 };
