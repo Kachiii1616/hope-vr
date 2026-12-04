@@ -3292,7 +3292,7 @@ function careRoom(g) {
   part(g, box(t.w, 0.04, t.d), '#f4eadc', t.x, t.y - 0.02, t.z);
   [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => part(g, box(0.05, t.y - 0.14, 0.05), '#8a6a46', t.x + sx * (t.w / 2 - 0.06), (t.y - 0.04 + 0.1) / 2 + 0.0, t.z + sz * (t.d / 2 - 0.06))));
   CARE.seats.forEach((st) => {
-    const back = 0.12; careChair(g, st.at[0] - Math.sin(st.yaw) * back, st.at[1] - Math.cos(st.yaw) * back, st.yaw);
+    const back = 0.06; careChair(g, st.at[0] - Math.sin(st.yaw) * back, st.at[1] - Math.cos(st.yaw) * back, st.yaw);
   });
   // かべの 時計
   part(g, cyl(0.16, 0.16, 0.03, 24), '#ffffff', -(SHOP_W / 2 - 0.03), 1.9, 1.5).rotation.z = Math.PI / 2;
@@ -5390,7 +5390,7 @@ function startCare(b, def) {
     let labelPos; let ringScale = 1.6; let ringY = 0.005;
     if (spec.shape === 'resident') {
       const st = seatOf(spec.label);
-      const pm = person(['#f7c6a3', '#bcd8f2', '#d6c6ef', '#cfe3b8'][CARE_PEOPLE.indexOf(spec.label)], '#6f6a64', true); pm.scale.setScalar(3.3); mesh.add(pm);
+      const pm = person(['#f7c6a3', '#bcd8f2', '#d6c6ef', '#cfe3b8'][CARE_PEOPLE.indexOf(spec.label)], '#6f6a64', true); sitPose(pm, 0.385, 3.3); pm.position.z = -0.05; mesh.add(pm); // いすに すわる（座面は 席の 床から 0.385 m。おしりは 座面の 奥より）
       holder.position.set(st.at[0], 0.1, st.at[1]); holder.rotation.y = st.yaw;
       // 席の 名札（店員から 読めるように 手前へ 向ける）
       const plate = careCard([[spec.label, 0.6, '#1f2a33']], 0.2, 0.07);
