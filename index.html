@@ -9170,8 +9170,16 @@ function stepVrReach() {
   if (state.phase !== 'work') return; // はじめる 前は まつ
   vrReach.pending = false;
   const r = state.round; if (!r || r.cover || VR_REACH_SKIP.includes(r.def.layout)) return;
-  const sh = vrReachShift(); if (!sh) return;
-  moveRig(rig.position.clone().addScaledVector(sh.fwd, sh.d), rig.rotation.y, 0, 450, { raw: true });
+  // 同じ 体験（session）で 同じ 立ち位置に もどった ときは、1 回めに 出た ぶんを そのまま 使う（はかり直さない）。
+  //   はかり直すと 2 回めから 台までの きょりが かわって しまう（レジ打ち など、まいかい 同じ ところに 立つ しごと）
+  const m = vrReach.memo; const pl = vrPlace;
+  if (m && pl && m.s === state.session && m.lay === r.def.layout && m.p.distanceTo(pl.p) < 0.05 && Math.abs(m.yaw - pl.yaw) < 0.01) {
+    if (m.d.lengthSq() > 1e-6) moveRig(rig.position.clone().add(m.d), rig.rotation.y, 0, 450, { raw: true });
+    return;
+  }
+  const sh = vrReachShift(); const d = sh ? sh.fwd.clone().multiplyScalar(sh.d) : new THREE.Vector3();
+  vrReach.memo = pl && state.session ? { s: state.session, lay: r.def.layout, p: pl.p.clone(), yaw: pl.yaw, d } : null;
+  if (sh) moveRig(rig.position.clone().add(d), rig.rotation.y, 0, 450, { raw: true });
 }
 
 // ---- VR の 目の 高さ：お店・席・乗り物は 目の 高さ 1.6 m（立った 大人）で 作って いる。
@@ -14268,7 +14276,7 @@ $('btn-menu').addEventListener('click', () => setMenuOpen($('menu-panel').hidden
 $('menu-panel').addEventListener('click', (e) => { if (e.target.closest('button')) setMenuOpen(false); });
 document.addEventListener('pointerdown', (e) => { if (!$('menu-panel').hidden && !e.target.closest('.menu-wrap')) setMenuOpen(false); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu-panel').hidden) { setMenuOpen(false); $('btn-menu').focus(); } });
-window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist,
+window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, stepVrReach, vrReach, get vrPlace() { return vrPlace; }, scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist,
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
   renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
