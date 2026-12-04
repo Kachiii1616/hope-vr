@@ -10228,13 +10228,28 @@ function rehabBallReadyPos(out) { // ボールが 手もとに ある ときの 
 function rehabGrab(c) {
   const pl = rehabNow(); if (!pl) return;
   if (pl.done) { startRehab(); return; } // VR：おわった あと トリガーで もう一度
-  if (pl.game !== 'ball' || pl.B.state !== 'ready') return;
+  if (pl.game !== 'ball') return;
   const want = rehabWant(pl); const hand = c.userData.hand;
+  if (pl.B.state === 'held') { // 2 回めから：ボールは もう 手の 中。にぎった トリガーを はなすと なげる
+    if (pl.B.ctrl === c) { pl.B.pressed = true; pl.B.hist = []; return; }
+    if (HAND_NAME[want] && hand && hand !== want) { pl.wrongHand++; playSfx('bump'); rehabMsg(pl, 'ボールは ' + HAND_NAME[want] + 'に あります。' + HAND_NAME[want] + 'で なげよう', 'ng'); }
+    return;
+  }
+  if (pl.B.state !== 'ready') return;
   if (HAND_NAME[want] && hand && hand !== want) { pl.wrongHand++; playSfx('bump'); rehabMsg(pl, 'こんどは ' + HAND_NAME[want] + 'で なげよう', 'ng'); return; }
-  Object.assign(pl.B, { state: 'held', ctrl: c, hand, hist: [] }); playSfx('plastic');
+  Object.assign(pl.B, { state: 'held', ctrl: c, hand, hist: [], pressed: true }); playSfx('plastic');
+}
+// VR：犬が ボールを もって きたら、つぎに なげる 手に ボールを にぎらせる（足もとの ボールを とりに 行かなくて いい）。
+//   トリガーを にぎって ふり、はなすと なげる。わたした とき すでに にぎって いた トリガーを はなしても とばない
+function rehabAutoHold(pl) {
+  const want = rehabWant(pl);
+  const c = REHAB_CTRLS.find((k) => HAND_NAME[want] && k.userData.hand === want) || REHAB_CTRLS.find((k) => pl.B.hand && k.userData.hand === pl.B.hand) || REHAB_CTRLS.find((k) => HAND_NAME[k.userData.hand]);
+  if (!c) return false;
+  Object.assign(pl.B, { state: 'held', ctrl: c, hand: c.userData.hand, hist: [], pressed: false }); playSfx('plastic');
+  return true;
 }
 function rehabRelease(c) {
-  const pl = rehabNow(); if (!pl || pl.game !== 'ball' || pl.B.state !== 'held' || pl.B.ctrl !== c) return;
+  const pl = rehabNow(); if (!pl || pl.game !== 'ball' || pl.B.state !== 'held' || pl.B.ctrl !== c || !pl.B.pressed) return;
   const B = pl.B; const h = B.hist; const now = performance.now();
   rehabThrowBall(pl, rehabThrowVel(h, now), B.hand);
 }
@@ -10269,6 +10284,7 @@ function rehabThrowBall(pl, v, hand) {
 function stepRehabBall(pl, dt, now) {
   const B = pl.B; const H = REHAB.half - 0.25; const R = 0.07; const d = REHAB.dog; const D = d.userData; const bl = REHAB.ball;
   if (B.state === 'ready') rehabBallReadyPos(B.p);
+  else if (B.state === 'held' && !rehabXR()) { B.state = 'ready'; rehabBallReadyPos(B.p); } // VR を 出たら 画面の スワイプで なげられる ように
   else if (B.state === 'held') { B.ctrl.getWorldPosition(tmpHead); B.p.copy(REHAB.g.worldToLocal(tmpHead)); B.hist.push({ p: B.p.clone(), t: now }); if (B.hist.length > 30) B.hist.shift(); }
   else if (B.state === 'fly' || B.state === 'roll') {
     B.v.y -= 9.8 * dt; B.p.addScaledVector(B.v, dt);
@@ -10308,7 +10324,9 @@ function stepRehabBall(pl, dt, now) {
     if (now - D.t > 900) {
       D.head.rotation.x = 0;
       if (pl.fetches >= pl.opt.throws) { finishRehab(pl); D.state = 'home'; return; }
-      B.state = 'ready'; D.state = 'home'; rehabMsg(pl, 'つぎは ' + rehabWantText(pl) + 'で なげよう', '');
+      B.state = 'ready'; D.state = 'home';
+      if (rehabXR() && rehabAutoHold(pl)) rehabMsg(pl, rehabWantText(pl) + 'に ボールを わたしました。トリガーを にぎって ふり、はなすと なげます', '');
+      else rehabMsg(pl, 'つぎは ' + rehabWantText(pl) + 'で なげよう', '');
     }
   } else if (D.state === 'home') { if (run(REHAB.stand.clone().add(DOG_SIT), 2)) { D.state = 'sit'; d.rotation.y = DOG_FACE; } }
   else still();
@@ -14502,7 +14520,7 @@ window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, stepVrReach, vrR
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
   renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, skate, skateStep, skateArms, skateV, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
-  state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabSpawnFruit, volleyServe, rehabPress, rehabSwipeThrow, rehabThrowVel, dogMesh, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
+  state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabSpawnFruit, volleyServe, rehabPress, rehabSwipeThrow, rehabGrab, rehabRelease, REHAB_CTRLS, rehabNow, stepRehabBall, rehabThrowVel, dogMesh, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
   get profile() { return profile; }, quitWork, openJobList, openCafeOrder, sitCafe, endPlay, CAFE_ORDER, doLeisure, LEISURE, home, HOME_LEVELS, upgradeHome, askUpgrade, homeLv, FURN, goFurniture, furnShop, pickFurn, exitFurniture, vrReachShift, vrShelfGrab, vrEye, vrDeskSurface, vrDeskTarget, setVrAdj, cheatCover() { const r = state.round; if (r && r.cover) { r.cover.surf.clearAll(); coverProgress(r, 1, performance.now()); } }, seasonal, LAKE, toWorld, nearbyActions, openShop, openBadgeBook, openSettings, openAreaPicker, openLookMaker, lookOf,
   // テスト用：オープニングを とばして 家を 用意する
   quickStart(homeKey, mode) { profile = { name: 'テスト', gender: 'n', mode: mode || 'money', home: homeKey || 'downtown', homeLv: 0, money: 0, badges: {}, owned: [], since: new Date().toISOString() }; saveProfile(); closeModal(); buildHome(); renderWallet(); goPlaza(); },
