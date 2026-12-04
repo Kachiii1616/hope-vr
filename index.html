@@ -4347,7 +4347,7 @@ function walkArrive() {
   if (Math.hypot(CASINO_SITE.door.x - p.x, CASINO_SITE.door.z - p.z) < 1.3) { Object.keys(walkKeys).forEach((k) => { walkKeys[k] = false; }); syncPad(); openCasino(casOutside()); } // HOPE アミューズメントの 入口
 }
 // VR：右スティック 左右で 30 度ずつ 向きを かえる。島を 歩く ときだけでなく、お店の 中・すわった 席・あそびの 場所でも きく
-//   メニュー板が 出て いる あいだは 右スティック 左右で タブを かえる（stepVrMenu）ので 回さない。移動の とちゅう（tween）も 回さない
+//   メニュー板が 出て いる あいだは 右スティックで 板の ボタンを えらぶ（stepVrMenu）ので 回さない。移動の とちゅう（tween）も 回さない
 function stepVrTurn() {
   const st = xrSticks(); if (!st) return;
   const ax = st.right.x;
@@ -9020,6 +9020,7 @@ for (let i = 0; i < 2; i++) {
     raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
     if (vrWatchRay(raycaster)) return; // 左手首の 腕時計
     if (vrmHandOk(c) && vrMenuRay(raycaster)) { vrBuzz(c, 0.3, 20); return; } // VR の メニュー板を ゆびさして いる とき
+    if (vrmSelPress()) { vrBuzz(c, 0.3, 20); return; } // 板を ゆびさして いない：スティックで えらんだ ボタンを おす
     const hit = raycaster.intersectObjects(currentClickables(), false).length > 0; const before = vrDefects();
     handleRay(raycaster);
     if (hit) vrAfterSelect(c, before);
@@ -13810,9 +13811,9 @@ function drawVrMenu() {
     ctx.lineWidth = 6; ctx.strokeStyle = '#e0662f'; roundRect(ctx, 3, 3, W - 6, H - 6, 38); ctx.stroke();
   }
   ctx.textBaseline = 'middle';
-  const region = (x, y, w, h, act, data) => { vrMenu.regions.push({ x, y, w, h, act, data }); return vrMenu.regions.length - 1; };
+  const region = (x, y, w, h, act, data, off) => { vrMenu.regions.push({ x, y, w, h, act, data, off: !!off }); return vrMenu.regions.length - 1; };
   const btnBox = (x, y, w, h, opt) => {
-    const idx = region(x, y, w, h, opt.act, opt.data); const hov = idx === vrMenu.hover && !opt.off;
+    const idx = region(x, y, w, h, opt.act, opt.data, opt.off); const hov = (idx === vrMenu.hover || (vrMenu.sel && vrMenu.sel.key === vrmKey(opt))) && !opt.off;
     ctx.fillStyle = opt.off ? '#e4e6e3' : opt.on ? '#ffe7a6' : opt.primary ? '#e0662f' : '#ffffff';
     if (hov) ctx.fillStyle = opt.primary && !opt.on ? '#f08a52' : '#fff3c4';
     roundRect(ctx, x, y, w, h, 18); ctx.fill();
@@ -13861,7 +13862,7 @@ function drawVrMenu() {
         btnBox(x, y, w, h, { act: 'click', data: it, on: it.on, primary: it.primary, off: it.off });
         ctx.fillStyle = it.off ? '#9aa39e' : '#1f2a33'; let ly = y + 17 + 23; lines.forEach((ln) => { ctx.fillText(ln, x + 28, ly); ly += 46; });
         ctx.font = '400 28px ' + FONT_BODY; ctx.fillStyle = '#55626d'; subs.forEach((ln) => { ctx.fillText(ln, x + 28, ly - 6); ly += 36; });
-      } else region(x, y, w, h, null);
+      } else region(x, y, w, h, null, it, it.off);
       x += w + 14; rowH = Math.max(rowH, h); return;
     }
     if (it.t === 'head' || it.t === 'text' || it.t === 'input') {
@@ -13891,7 +13892,7 @@ function drawVrMenu() {
         ctx.fillStyle = it.primary && !it.on ? '#ffffff' : it.off ? '#9aa39e' : '#1f2a33'; let ly = y + 17 + 23;
         lines.forEach((ln) => { ctx.fillText(ln, tx, ly); ly += 46; });
         ctx.font = '400 28px ' + FONT_BODY; ctx.fillStyle = it.primary && !it.on ? '#fff2e6' : '#55626d'; subs.forEach((ln) => { ctx.fillText(ln, tx, ly - 6); ly += 36; });
-      } else region(pad, y, inner, h, null);
+      } else region(pad, y, inner, h, null, it, it.off);
       y += h + 14; return;
     }
     const dw = it.dot ? 50 : 0; const lines = vrmWrap(ctx, label, inner - 48 - dw).slice(0, 2);
@@ -13902,7 +13903,7 @@ function drawVrMenu() {
       ctx.fillStyle = it.primary && !it.on ? '#ffffff' : it.off ? '#9aa39e' : '#1f2a33'; ctx.textAlign = 'center';
       if (it.dot) { ctx.fillStyle = it.dot; ctx.beginPath(); ctx.arc(x + 42, y + h / 2, 18, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#c9d2c7'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = it.primary && !it.on ? '#ffffff' : '#1f2a33'; }
       lines.forEach((ln, i) => ctx.fillText(ln, x + (w + dw) / 2, y + 15 + 23 + i * 46));
-    } else region(x, y, w, h, null);
+    } else region(x, y, w, h, null, it, it.off);
     x += w + 14; rowH = Math.max(rowH, h);
   });
   newRow();
@@ -13924,8 +13925,8 @@ function drawVrMenu() {
     bs.forEach((it) => { btnBox(bx, H - VRM_FOOT + 12, bw, 80, { act: 'click', data: it, off: it.off }); ctx.fillStyle = it.off ? '#9aa39e' : '#1f2a33'; ctx.fillText(it.text, bx + bw / 2, H - VRM_FOOT + 54); bx += bw + 16; });
   } else if (vrMenu.maxScroll > 0) {
     [['up', '▲ 上へ', pad], ['down', '▼ 下へ', W - pad - 260]].forEach(([d, t, bx]) => { btnBox(bx, H - VRM_FOOT + 12, 260, 80, { act: 'scroll', data: d, off: d === 'up' ? vrMenu.scroll <= 0 : vrMenu.scroll >= vrMenu.maxScroll }); ctx.fillStyle = '#1f2a33'; ctx.font = '700 36px ' + FONT_BODY; ctx.fillText(t, bx + 130, H - VRM_FOOT + 52); });
-    ctx.fillStyle = '#55626d'; ctx.font = '400 26px ' + FONT_BODY; ctx.fillText('右スティック：上下で 送る・左右で タブ', W / 2, H - VRM_FOOT + 52);
-  } else ctx.fillText(modalOpen ? 'B・Y ボタンで ひらく／とじる' : '右スティック 左右で タブ・B・Y で とじる', W / 2, H - VRM_FOOT + 52);
+    ctx.fillStyle = '#55626d'; ctx.font = '400 26px ' + FONT_BODY; ctx.fillText('右スティックで えらぶ・A か X で 決定', W / 2, H - VRM_FOOT + 52);
+  } else ctx.fillText('右スティックで えらぶ・A か X で 決定（B・Y で とじる）', W / 2, H - VRM_FOOT + 52);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   vrMenu.tex.needsUpdate = true; vrmAspect();
 }
@@ -13939,7 +13940,7 @@ function vrmAspect() {
 function openVrMenu(tab) {
   if (!renderer.xr.isPresenting) return;
   if (tab) vrMenu.tab = tab;
-  vrMenu.scroll = 0; vrMenu.hover = -1; vrWatch.drawn = '';
+  vrMenu.scroll = 0; vrMenu.hover = -1; vrMenu.sel = null; vrWatch.drawn = '';
   if (placeVrMenuOnWrist()) { vrMenu.mesh.visible = true; drawVrMenu(); return; }
   vrMenu.onWrist = false; vrMenu.mesh.scale.setScalar(1);
   const head = new THREE.Vector3(); camera.getWorldPosition(head);
@@ -13990,19 +13991,68 @@ function vrmHit(ray) {
 // コントローラーの トリガー：板に あたって いれば 板の ボタンを おす（島の 中の ものは えらばない）
 function vrMenuRay(ray) {
   const hit = vrmHit(ray); if (!hit) return false;
-  const r = vrMenu.regions[hit.i]; if (!r) return true;
+  return vrmPress(vrMenu.regions[hit.i]);
+}
+function vrmPress(r) {
+  if (!r) return true;
   if (r.act === 'close') { playSfx('pop'); dismissVrMenu(); return true; }
   if (r.act === 'back') { playSfx('pop'); vrMenuBack(); return true; }
   if (r.act === 'tab' && r.data === 'settings') { playSfx('pop'); $('btn-settings').click(); vrMenu.tab = 'menu'; vrMenu.scroll = 0; vrMenu.dirty = true; return true; } // 設定の カードを ひらく（カードは 板に 出る）
   if (r.act === 'tab') { playSfx('pop'); if (r.data !== vrMenu.tab) vrMenu.hist.push(vrMenu.tab); vrMenu.tab = r.data; vrMenu.scroll = 0; drawVrMenu(); return true; }
   if (r.act === 'scroll') { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + (r.data === 'up' ? -600 : 600))); drawVrMenu(); return true; }
-  const it = r.data; if (!it || it.off || !it.el.isConnected) return true;
+  const it = r.data; if (r.act !== 'click' || !it || it.off || !it.el.isConnected) return true;
   const inCard = !modal.hidden && modalCard.contains(it.el); const inLog = $('log').contains(it.el);
   it.el.click();
   // 行き先・メニュー・いまの 画面の ボタンは、おしたら とじて 島を 見せる（カード・きろく・選ぶものは そのまま）
   setTimeout(() => { if (!it.toggle && !inCard && !inLog && modal.hidden && $('log').hidden) closeVrMenu(); else if (!vrMenu.mesh.visible) return; else { vrMenu.dirty = true; } }, 60);
   vrMenu.dirty = true;
   return true;
+}
+// ---- スティックで ボタンを えらぶ（ゆびさす かわり）：右スティックを たおした 向きの となりの ボタンへ 黄色い わくが うつる。A・X か トリガーで おす
+//   板は 上（タブ・戻る・とじる）／なかみ／下（送る・本の ページ）の 3 だん。なかみの はしまで 行ったら 上・下の だんへ。見えて いない ボタンへ うつる ときは 送る
+const vrmKey = (r) => (r.act && r.act !== 'click' ? r.act + ':' + (r.data || '') : r.data && r.data.el) || null;
+const vrmZone = (r) => (r.act === 'tab' || r.act === 'back' || r.act === 'close' ? 0 : !r.act || (r.act === 'click' && r.y < VRM_H - VRM_FOOT) ? 1 : 2);
+function vrmSelRegion() { const k = vrMenu.sel && vrMenu.sel.key; return k ? vrMenu.regions.find((r) => vrmKey(r) === k) || null : null; }
+function vrmNav(dx, dy) {
+  const R = vrMenu.regions.filter((r) => vrmKey(r) && !r.off && !(r.data && r.data.off)); if (!R.length) return false;
+  const top = VRM_TOP + 10; const bottom = VRM_H - VRM_FOOT; const cx = (r) => r.x + r.w / 2; const cy = (r) => r.y + r.h / 2;
+  const shown = (r) => vrmZone(r) !== 1 || (r.y + r.h > top && r.y < bottom);
+  const pick = (r) => {
+    if (vrmZone(r) === 1) { const d = r.y + r.h > bottom - 10 ? r.y + r.h - (bottom - 10) : r.y < top + 10 ? r.y - (top + 10) : 0; vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + d)); }
+    vrMenu.sel = { key: vrmKey(r), x: cx(r), y: cy(r), z: vrmZone(r) }; playSfx('pop'); drawVrMenu();
+    const n = vrmSelRegion(); if (n) { vrMenu.sel.x = cx(n); vrMenu.sel.y = cy(n); }
+    return true;
+  };
+  let cur = vrmSelRegion(); if (cur && (cur.off || (cur.data && cur.data.off))) cur = null;
+  if (!cur) { // まだ えらんで いない（か、えらんで いた ボタンが なくなった）：前の 場所に 近い ボタン、なければ なかみの 先頭
+    const S = R.filter(shown); const o = vrMenu.sel;
+    if (o && o.z) { const d = (r) => (vrmZone(r) === o.z ? 0 : 1e6) + Math.hypot(cx(r) - o.x, cy(r) - o.y); return pick(S.slice().sort((p, q) => d(p) - d(q))[0] || R[0]); }
+    return pick(S.find((r) => vrmZone(r) === 1) || S[0] || R[0]);
+  }
+  const z = vrmZone(cur); const gap = (a0, a1, b0, b1) => Math.max(0, Math.max(a0, b0) - Math.min(a1, b1));
+  const best = (list, score) => list.reduce((m, r) => { const v = score(r); return !m || v < m.v ? { r, v } : m; }, null);
+  if (dx) { // 左右：同じ だんで、同じ 高さに ある となり
+    const m = best(R.filter((r) => r !== cur && vrmZone(r) === z && (dx > 0 ? r.x >= cur.x + cur.w - 1 : r.x + r.w <= cur.x + 1) && gap(cur.y, cur.y + cur.h, r.y, r.y + r.h) === 0), (r) => Math.abs(cx(r) - cx(cur)));
+    return m ? pick(m.r) : false;
+  }
+  const xg = (r) => gap(cur.x, cur.x + cur.w, r.x, r.x + r.w) * 2 + Math.abs(cx(r) - cx(cur)) * 0.01;
+  let m = z === 1 ? best(R.filter((r) => r !== cur && vrmZone(r) === 1 && (dy > 0 ? r.y >= cur.y + cur.h - 1 : r.y + r.h <= cur.y + 1)), (r) => Math.abs(cy(r) - cy(cur)) + xg(r)) : null;
+  if (m) return pick(m.r);
+  // なかみに まだ 字だけの つづきが あれば、先に 送る
+  if (z === 1 && (dy > 0 ? vrMenu.scroll < vrMenu.maxScroll - 1 : vrMenu.scroll > 1)) { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + dy * 300)); drawVrMenu(); return true; }
+  for (let nz = z + dy; nz >= 0 && nz <= 2; nz += dy) { // となりの だんへ（なかみは 見えて いる ボタンの うち 近い もの）
+    m = best(R.filter((r) => vrmZone(r) === nz && shown(r)), (r) => (nz === 1 ? (dy > 0 ? r.y : -r.y) : 0) + xg(r));
+    if (m) return pick(m.r);
+  }
+  // ボタンが ない ページ（字だけ）は 送る
+  if (vrMenu.maxScroll > 0) { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + dy * 300)); drawVrMenu(); return true; }
+  return false;
+}
+// えらんで いる ボタンを おす（A・X、または 板を ゆびさして いない ときの トリガー）。えらんで いなければ false
+function vrmSelPress() {
+  if (!vrMenu.mesh.visible) return false;
+  const r = vrmSelRegion(); if (!r || !r.act || r.off) return false;
+  vrmPress(r); return true;
 }
 // 画面の 中身が かわったら 描きなおす
 new MutationObserver(() => { vrMenu.dirty = true; }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true, attributeFilter: ['hidden', 'class', 'aria-current', 'aria-pressed', 'disabled'] });
@@ -14017,6 +14067,9 @@ function stepVrMenu(dt, now) {
     const b = !!(gp.buttons[5] && gp.buttons[5].pressed);
     if (b && !vrMenu.btnPrev[k]) toggleVrMenu();
     vrMenu.btnPrev[k] = b;
+    const a = !!(gp.buttons[4] && gp.buttons[4].pressed); // A・X：スティックで えらんだ ボタンを おす
+    if (a && !vrMenu.btnPrev['a' + k] && vrmSelPress()) { const h = gp.hapticActuators && gp.hapticActuators[0]; if (h && h.pulse) try { const p = h.pulse(0.3, 20); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 振動の ない コントローラー */ } }
+    vrMenu.btnPrev['a' + k] = a;
   }
   // カードが 出たら 自動で ひらく（オープニング・設定・アセスメントの けっか など）
   const modalOpen = !modal.hidden;
@@ -14027,7 +14080,7 @@ function stepVrMenu(dt, now) {
   if (!vrMenu.mesh.visible) return;
   if (vrMenu.onWrist) placeVrMenuOnWrist(); // 手首に ついて いく（手が 見えない あいだは その 場に のこす）
   vrmAspect();
-  // ゆびさして いる ボタンを 明るく、右スティック 上下で 送る
+  // ゆびさして いる ボタンを 明るく
   let hover = -1;
   for (let i = 0; i < 2; i++) {
     const c = renderer.xr.getController(i); if (!c.visible || !vrmHandOk(c)) continue;
@@ -14035,16 +14088,15 @@ function stepVrMenu(dt, now) {
     vrmRay.ray.origin.setFromMatrixPosition(c.matrixWorld); vrmRay.ray.direction.set(0, 0, -1).applyMatrix4(vrmMat);
     const h = vrmHit(vrmRay); if (h && h.i >= 0) hover = h.i;
   }
-  { const st = xrSticks(); const ax = st ? st.right.x : 0; const ay = st ? st.right.y : 0;
-    // 右スティック 左右：タブを となりへ（いま ⇄ MAP ⇄ メニュー）。カードの ときは タブが ないので うごかない
-    if (Math.abs(ax) > 0.7 && vrMenu.tabReady !== false && modal.hidden) {
-      const T = vrmTabs().filter(([k]) => k !== 'settings'); // 設定は カードを ひらく タブなので スティックでは 行かない
-      const i = T.findIndex(([k]) => k === vrMenu.tab); const j = Math.max(0, Math.min(T.length - 1, i + (ax > 0 ? 1 : -1)));
-      if (j !== i) { vrMenu.hist.push(vrMenu.tab); vrMenu.tab = T[j][0]; vrMenu.scroll = 0; vrMenu.dirty = true; playSfx('pop'); }
-      vrMenu.tabReady = false;
-    } else if (Math.abs(ax) < 0.3) vrMenu.tabReady = true;
-    if (Math.abs(ay) > 0.3 && vrMenu.maxScroll > 0) { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + ay * 900 * dt)); vrMenu.dirty = true; }
+  // 右スティック：たおした 向き（左右・前後）の となりの ボタンへ うつる。たおした ままなら 0.35 秒ごとに つづけて うつる
+  { const st = xrSticks(); const ax = st ? st.right.x : 0; const ay = st ? st.right.y : 0; const m = Math.max(Math.abs(ax), Math.abs(ay));
+    if (m < 0.3) vrMenu.navAt = 0;
+    else if (m > 0.6 && now >= (vrMenu.navAt || 0)) {
+      const first = !vrMenu.navAt; vrMenu.navAt = now + (first ? 450 : 350);
+      if (Math.abs(ax) > Math.abs(ay)) vrmNav(ax > 0 ? 1 : -1, 0); else vrmNav(0, ay > 0 ? 1 : -1);
+    }
   }
+  if (hover >= 0 && hover !== vrMenu.hover && vrMenu.sel) { vrMenu.sel = null; vrMenu.dirty = true; } // ゆびさしたら、わくは ゆびさした ほうへ
   if (hover !== vrMenu.hover) { vrMenu.hover = hover; vrMenu.dirty = true; }
   if (vrMenu.dirty && now - vrMenu.drawnAt > 120) drawVrMenu();
 }
@@ -14281,7 +14333,7 @@ $('btn-menu').addEventListener('click', () => setMenuOpen($('menu-panel').hidden
 $('menu-panel').addEventListener('click', (e) => { if (e.target.closest('button')) setMenuOpen(false); });
 document.addEventListener('pointerdown', (e) => { if (!$('menu-panel').hidden && !e.target.closest('.menu-wrap')) setMenuOpen(false); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu-panel').hidden) { setMenuOpen(false); $('btn-menu').focus(); } });
-window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, stepVrReach, vrReach, get vrPlace() { return vrPlace; }, scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist,
+window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, stepVrReach, vrReach, get vrPlace() { return vrPlace; }, scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist, vrmNav, vrmSelPress, vrmSelRegion,
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
   renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
