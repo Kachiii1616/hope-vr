@@ -1282,7 +1282,7 @@ camera.add(whiteout);
 //   normal：スティックで 歩く（動いて いる あいだ 視界の まわりを 暗く）・連絡船に 乗って 海を わたる
 //   light：まわりを 暗く しない・乗りものの ゆれも ある（なれた 人むけ）
 //   strong・normal では どちらも：場所の 移動は すべて 暗転（すーっと すべる 移動を しない）・船や 海の ゆれ／上下動を 止める・
-//   スキーは 体の 向きを 坂の 下に 固定して おそめ・山の ぼり道は 向きを 45 度ずつ かえる・冬の 湖は すべらず ふつうに 歩く
+//   スキーは 体の 向きを 坂の 下に 固定して おそめ・山の ぼり道は 向きを 45 度ずつ かえる・冬の 湖（スケート）は どの 設定でも すべる（strong・normal は おそめ・まわりを 暗く）
 const VR_COMFORT_KEY = 'hope-vr-comfort';
 const VR_COMFORT = { strong: 'つよい（ワープで すすむ。はじめての 人・酔いやすい 人）', normal: 'ふつう（スティックで 歩く。動く とき まわりを 暗く）', light: 'よわい（まわりを 暗く しない。なれた 人むけ）' };
 let vrComfort = 'strong';
@@ -3292,7 +3292,7 @@ function careRoom(g) {
   part(g, box(t.w, 0.04, t.d), '#f4eadc', t.x, t.y - 0.02, t.z);
   [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => part(g, box(0.05, t.y - 0.14, 0.05), '#8a6a46', t.x + sx * (t.w / 2 - 0.06), (t.y - 0.04 + 0.1) / 2 + 0.0, t.z + sz * (t.d / 2 - 0.06))));
   CARE.seats.forEach((st) => {
-    const back = 0.12; careChair(g, st.at[0] - Math.sin(st.yaw) * back, st.at[1] - Math.cos(st.yaw) * back, st.yaw);
+    const back = 0.06; careChair(g, st.at[0] - Math.sin(st.yaw) * back, st.at[1] - Math.cos(st.yaw) * back, st.yaw);
   });
   // かべの 時計
   part(g, cyl(0.16, 0.16, 0.03, 24), '#ffffff', -(SHOP_W / 2 - 0.03), 1.9, 1.5).rotation.z = Math.PI / 2;
@@ -4299,12 +4299,13 @@ function moveInput(dt) {
   return { fwd, strafe };
 }
 function walkStep(dt) {
-  if (state.where !== 'walk' || tween) return;
+  if (state.where !== 'walk') { if (state.skating) skateEnd(); return; }
+  if (tween) return;
   const { fwd, strafe } = moveInput(dt);
   if ((walkStep.acc = (walkStep.acc || 0) + dt) > 0.3) { walkStep.acc = 0; checkNearby(); }
-  if (vrWarp()) { if (state.skating) { state.skating = false; skateV.set(0, 0, 0); renderHud(); } warpStep(fwd, strafe); return; } // VR 酔い対策（つよい）：ワープで すすむ
-  if (onIce(rig.position.x, rig.position.z) && !vrCalm()) { skateStep(dt, fwd, strafe); return; } // 冬の 湖：すべる（VR の 酔い対策中は すべらない）
-  if (state.skating) { state.skating = false; skateV.set(0, 0, 0); renderHud(); }
+  if (onIce(rig.position.x, rig.position.z)) { skateStep(dt, fwd, strafe); return; } // 冬の 湖：スケート（VR も。酔い対策中は おそめに すべる）
+  if (state.skating) skateEnd();
+  if (vrWarp()) { warpStep(fwd, strafe); return; } // VR 酔い対策（つよい）：ワープで すすむ
   if (!fwd && !strafe) return;
   camera.getWorldDirection(tmpDir); tmpDir.y = 0; if (tmpDir.lengthSq() < 1e-6) return; tmpDir.normalize();
   const speed = (renderer.xr.isPresenting ? (walkKeys.run ? 3.5 : 1.8) : (walkKeys.run ? 5 : 2.6)) * dt; // VR は 酔いにくい よう ゆっくり
@@ -5390,7 +5391,7 @@ function startCare(b, def) {
     let labelPos; let ringScale = 1.6; let ringY = 0.005;
     if (spec.shape === 'resident') {
       const st = seatOf(spec.label);
-      const pm = person(['#f7c6a3', '#bcd8f2', '#d6c6ef', '#cfe3b8'][CARE_PEOPLE.indexOf(spec.label)], '#6f6a64', true); pm.scale.setScalar(3.3); mesh.add(pm);
+      const pm = person(['#f7c6a3', '#bcd8f2', '#d6c6ef', '#cfe3b8'][CARE_PEOPLE.indexOf(spec.label)], '#6f6a64', true); sitPose(pm, 0.385, 3.3); pm.position.z = -0.05; mesh.add(pm); // いすに すわる（座面は 席の 床から 0.385 m。おしりは 座面の 奥より）
       holder.position.set(st.at[0], 0.1, st.at[1]); holder.rotation.y = st.yaw;
       // 席の 名札（店員から 読めるように 手前へ 向ける）
       const plate = careCard([[spec.label, 0.6, '#1f2a33']], 0.2, 0.07);
@@ -9631,7 +9632,7 @@ function renderHud() {
     el.innerHTML = '<span class="tag">島を歩く</span><h2>歩いて お店を さがす</h2>' +
       '<div>お店の 入口まで 歩くと、中に 入れます。お店を タップしても 入れます。</div>' +
       '<div class="meta"><span>パソコン：W A S D・矢印キー（Shift で 走る）・ドラッグで 見回す</span><span>スマホ：右下の ボタン</span><span>VR：左スティックで 歩く（酔い対策「つよい」は ワープ）・右スティックで 向きを かえる</span></div>' +
-      (state.skating ? '<div class="feedback ok">スケート中：▲で すべり出し、手を はなすと ゆっくり 止まります</div>' : '') +
+      (state.skating ? '<div class="feedback ok">スケート中：▲で すべる・向いた ほうへ まがる・▼で ブレーキ</div>' : '') +
       '<div class="row">' + nearbyActions().map(([k, t]) => '<button type="button" class="primary" data-act="' + k + '">' + t + '</button>').join('') + '<button type="button" id="h-plaza">島ぜんたいへ</button></div>';
     $('h-plaza').onclick = goPlaza;
     el.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => PLAY_ACTS[b.dataset.act](); });
@@ -9722,20 +9723,116 @@ function xrSticks() {
   if (!hasLeft && hasRight && Math.abs(out.right.y) > Math.abs(out.right.x)) out.left = { x: 0, y: out.right.y };
   return out;
 }
-// スケート：氷の 上では すべって 進み、ゆっくり 止まる
-function skateStep(dt, fwd, strafe) {
-  if (!state.skating) { state.skating = true; toast('スケート中：すべって 進みます'); renderHud(); }
+// スケート：氷の 上では 本物の スケートの ように すべる（パソコン・スマホ・VR）
+//   ・ひとけり ずつ 進む：VR は うでを 前後に ふる（ふった 強さの ぶん 進む）。スティック・▲は たおして いる あいだ 左右の 足で 交互に ける
+//   ・けった あとは すーっと すべり、少しずつ おそく なる（氷は まさつが 少ない）
+//   ・刃は 横に すべらない：向いて いる ほうへ ゆるく カーブして まがる（横へは 動けない）
+//   ・ブレーキ：スティックを 手前（▼）、VR は 両手の グリップを にぎっても 止まる。さくに 当たると 軽く はね返る（ゆっくり なら 岸へ 出られる）
+//   ・足もとに スケートぐつ・氷に すべった あとが のこる。VR の 酔い対策が つよい ほど おそく すべる
+const skate = { push: 0, next: 0, foot: 1, lean: 0, braking: false, sound: 0, trail: 0, bump: 0, tmp: new THREE.Vector3(), head: new THREE.Vector3(),
+  hands: [0, 1].map(() => ({ prev: new THREE.Vector3(), has: false, sign: 0, cool: 0 })), boots: null, marks: [], mark: 0 };
+const skateMax = () => (!renderer.xr.isPresenting ? (walkKeys.run ? 4.6 : 3.6) : vrComfort === 'light' ? 3.2 : vrComfort === 'normal' ? 2.6 : 2.0); // リンクは さしわたし 12 m ほど
+function skateSfx(kind) {
+  if (!sfxOn || !sfxCtx()) return;
+  try {
+    if (kind === 'stroke') hiss(0.38, { filter: 'highpass', f: 3200, to: 1700, vol: 0.16, attack: 0.05 }); // シャーッ
+    else if (kind === 'brake') hiss(0.3, { f: 1300, q: 0.7, vol: 0.3, attack: 0.02 }); // ザザッ
+    else { hiss(0.1, { filter: 'lowpass', f: 500, vol: 0.4 }); tone(120, 0.1, { vol: 0.2 }); } // さくに コツン
+  } catch (e) { /* 音なしで 続ける */ }
+}
+// ひとけり（j：強さ。0.3〜1.3 ぐらい）。左右の 足を 交互に 出す
+function skateStroke(j) {
+  skate.push += j; skate.foot = -skate.foot; skate.lean = skate.foot;
+  skateSfx('stroke'); vrBuzzAll(0.25, 40);
+}
+// VR：うでを 前後に ふると ひとけり（h は 向いて いる ほう。手の 動きは rig から 見た 位置で はかる＝すべって いる 分は 入れない）
+function skateArms(dt, h) {
+  const now = performance.now();
+  vrHands.forEach((vh, i) => {
+    const st = skate.hands[i]; vh.grip.getWorldPosition(skate.tmp).sub(rig.position);
+    if (!st.has || dt <= 0) { st.prev.copy(skate.tmp); st.has = true; return; }
+    const vf = ((skate.tmp.x - st.prev.x) * h.x + (skate.tmp.z - st.prev.z) * h.z) / dt; st.prev.copy(skate.tmp);
+    const a = Math.abs(vf); if (a < 0.9 || a > 8) return; // ゆっくりの 動き・向きの 切りかえ（一瞬で とぶ）は かぞえない
+    const sg = Math.sign(vf); if (sg === st.sign || now < st.cool) return; // 同じ 向きへ ふり つづけても 1 回
+    st.sign = sg; st.cool = now + 220; skateStroke(Math.min(1.0, 0.25 + a * 0.25));
+  });
+}
+function skateGripBrake() {
+  const xr = renderer.xr.isPresenting && renderer.xr.getSession(); if (!xr) return false;
+  let n = 0; for (const src of xr.inputSources) { const b = src.gamepad && src.gamepad.buttons && src.gamepad.buttons[1]; if (b && b.pressed) n++; }
+  return n >= 2;
+}
+function skateBuild() {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const feet = [-1, 1].map((sd) => { const f = SHAPE_MODELS.skate({ color: '#2f4a68' }); f.scale.setScalar(1.7); f.position.x = -sd * 0.11; g.add(f); return f; }); // +z が つま先。右足は -x（+z を 向くと 右が -x）
+  skate.boots = g; skate.feet = feet;
+  const m = new THREE.MeshBasicMaterial({ color: '#4f86a6', transparent: true, opacity: 0.42, depthWrite: false, fog: false });
+  const geo = new THREE.PlaneGeometry(0.035, 0.7); geo.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 90; i++) { const q = new THREE.Mesh(geo, m); q.visible = false; scene.add(q); skate.marks.push(q); }
+}
+function skateEnd() {
+  state.skating = false; skateV.set(0, 0, 0); skate.push = 0; skate.braking = false; skate.hands.forEach((st) => { st.has = false; st.sign = 0; });
+  if (skate.boots) { skate.boots.visible = false; skate.marks.forEach((q) => { q.visible = false; }); }
+  renderHud();
+}
+function skateStep(dt, fwd) { // 横（strafe）へは 動けない：刃は 横に すべらない
+  const xr = renderer.xr.isPresenting;
+  if (!state.skating) {
+    state.skating = true; skate.next = 0; if (!skate.boots) skateBuild();
+    toast(xr ? 'スケート：うでを 前後に ふると すべります（スティックを 前でも）。手前に たおすと ブレーキ' : 'スケート中：ひとけり ずつ すべって 進みます');
+    renderHud();
+  }
   camera.getWorldDirection(tmpDir); tmpDir.y = 0; if (tmpDir.lengthSq() < 1e-6) return; tmpDir.normalize();
-  skateV.x += (tmpDir.x * fwd - tmpDir.z * strafe) * 3.2 * dt; skateV.z += (tmpDir.z * fwd + tmpDir.x * strafe) * 3.2 * dt;
-  const sp = Math.hypot(skateV.x, skateV.z); const max = walkKeys.run ? 6 : 4.2; if (sp > max) skateV.multiplyScalar(max / sp);
-  skateV.multiplyScalar(Math.max(0, 1 - 0.45 * dt));
+  const h = tmpDir; const now = performance.now(); const max = skateMax();
+  let sp = Math.hypot(skateV.x, skateV.z); const along = skateV.x * h.x + skateV.z * h.z; // 向いて いる ほうへの 速さ
+  // ける：スティック・▲（たおして いる あいだ 0.62 秒ごと）／ VR は うでの ふり
+  if (xr) skateArms(dt, h);
+  const brake = (fwd < -0.3 && along > 0.25) || skateGripBrake();
+  if (brake) skate.hold = true; else if (fwd > -0.3) skate.hold = false; // ブレーキで 止まった あと、たおした ままでは うしろへ 進まない（いちど もどす）
+  if (!brake && !(skate.hold && fwd < 0) && Math.abs(fwd) > 0.3 && now >= skate.next) { skate.next = now + 620; skateStroke(0.8 * Math.min(1, Math.abs(fwd)) * (fwd < 0 ? -0.45 : 1)); } // うしろへは ゆっくり
+  // けった 力を 0.3 秒ほどで 速さに かえる（いきなり 速く ならない）。速い ほど ひとけりの のびは 小さい
+  if (skate.push) {
+    const d = skate.push * Math.min(1, dt * 5); skate.push -= d; if (Math.abs(skate.push) < 0.005) skate.push = 0;
+    const gain = d * Math.max(0.15, 1 - Math.max(0, along) / (max * 1.05)) * (max / 4 + 0.5);
+    skateV.x += h.x * gain; skateV.z += h.z * gain;
+  }
+  // 刃の きき：前へ すべって いる ときは 向いて いる ほうへ ゆるく まがる（急に 向きを かえると 少し おそく なる）
+  sp = Math.hypot(skateV.x, skateV.z);
+  if (sp > 0.05) {
+    const ang = Math.atan2(skateV.x * h.z - skateV.z * h.x, skateV.x * h.x + skateV.z * h.z); // 進む 向き → 向いて いる ほう
+    if (Math.abs(ang) > 0.1 && Math.abs(ang) < 1.9) {
+      const t = Math.sign(ang) * Math.min(Math.abs(ang) - 0.1, 1.5 * dt); const c = Math.cos(t); const s = Math.sin(t);
+      const vx = skateV.x * c - skateV.z * s; const vz = skateV.x * s + skateV.z * c; skateV.x = vx; skateV.z = vz;
+      skateV.multiplyScalar(Math.max(0, 1 - 0.25 * Math.abs(t)));
+    }
+  }
+  // まさつ（氷：少しずつ）・ブレーキ（刃を 立てて 止まる）
+  sp = Math.hypot(skateV.x, skateV.z);
+  if (sp > 0) {
+    let ns = sp * Math.max(0, 1 - 0.07 * dt) - 0.1 * dt; if (brake) ns -= 4.2 * dt;
+    ns = Math.min(Math.max(0, ns), max * 1.05); skateV.multiplyScalar(ns / sp); sp = ns;
+  }
+  if (brake && sp > 0.4 && !skate.braking) { skateSfx('brake'); vrBuzzAll(0.4, 120); }
+  skate.braking = brake && sp > 0.4;
+  // 進む（いきおいが ある ときは さくで はね返る。ゆっくり なら 岸の 道へ 出られる）
   const p = rig.position; const nx = p.x + skateV.x * dt; const nz = p.z + skateV.z * dt;
-  if (onIce(nx, nz) || walkable(nx, nz)) { p.x = nx; p.z = nz; } else skateV.multiplyScalar(-0.3); // はしで はね返る
+  if (onIce(nx, nz) || (sp < 1.2 && walkable(nx, nz))) { p.x = nx; p.z = nz; }
+  else { if (sp > 0.8 && now > skate.bump) { skate.bump = now + 500; skateSfx('bump'); vrBuzzAll(0.6, 90); } skateV.multiplyScalar(-0.3); skate.push = 0; }
+  // 足もとの スケートぐつ（頭の 真下。氷の 面は 地面より 0.07 m 上。けった 足が うしろへ のびる）と 氷の あと
+  camera.getWorldPosition(skate.head); const g = skate.boots; const yaw = Math.atan2(h.x, h.z);
+  g.visible = true; g.position.set(skate.head.x, p.y + 0.072, skate.head.z); g.rotation.y = yaw;
+  skate.lean *= Math.max(0, 1 - 2.2 * dt);
+  skate.feet.forEach((f, i) => { const sd = i ? 1 : -1; const k = Math.max(0, skate.lean * sd); f.position.z = -0.3 * k; f.position.x = -sd * (0.11 + 0.1 * k); f.rotation.y = -sd * 0.5 * k; });
+  skate.trail += sp * dt;
+  if (skate.trail > 0.55 && sp > 0.3) {
+    skate.trail = 0; const q = skate.marks[skate.mark = (skate.mark + 1) % skate.marks.length]; const sd = skate.mark % 2 ? 1 : -1;
+    q.visible = true; q.position.set(skate.head.x - h.z * sd * -0.11, p.y + 0.076, skate.head.z + h.x * sd * -0.11); q.rotation.y = Math.atan2(skateV.x, skateV.z) - sd * 0.16;
+  }
 }
 function leaveForPlay() {
   stopSpeech(); clearWork();
   if (state.booth) Object.values(state.booth.btns).forEach((m) => { m.visible = false; });
-  state.booth = null; state.phase = 'choose'; state.session = null; state.round = null; state.cameFromWalk = false; state.skating = false;
+  state.booth = null; state.phase = 'choose'; state.session = null; state.round = null; state.cameFromWalk = false; if (state.skating) skateEnd();
   overviewOnly.forEach((m) => { m.visible = false; }); tween = null; look.yaw = 0;
   Object.keys(walkKeys).forEach((k) => { walkKeys[k] = false; }); syncPad();
 }
@@ -14336,7 +14433,7 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu-p
 window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, stepVrReach, vrReach, get vrPlace() { return vrPlace; }, scene, camera, BGM, bgmZone, vrWatch, vrWatchPress, drawVrWatch, vrMenu, placeVrMenuOnWrist, vrmNav, vrmSelPress, vrmSelRegion,
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
-  renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
+  renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, skate, skateStep, skateArms, skateV, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
   state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabSpawnFruit, volleyServe, rehabPress, rehabSwipeThrow, rehabThrowVel, dogMesh, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
   get profile() { return profile; }, quitWork, openJobList, openCafeOrder, sitCafe, endPlay, CAFE_ORDER, doLeisure, LEISURE, home, HOME_LEVELS, upgradeHome, askUpgrade, homeLv, FURN, goFurniture, furnShop, pickFurn, exitFurniture, vrReachShift, vrShelfGrab, vrEye, vrDeskSurface, vrDeskTarget, setVrAdj, cheatCover() { const r = state.round; if (r && r.cover) { r.cover.surf.clearAll(); coverProgress(r, 1, performance.now()); } }, seasonal, LAKE, toWorld, nearbyActions, openShop, openBadgeBook, openSettings, openAreaPicker, openLookMaker, lookOf,
   // テスト用：オープニングを とばして 家を 用意する
