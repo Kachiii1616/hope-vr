@@ -9901,7 +9901,7 @@ function stepPlay(dt, now) {
 // ===========================================================================
 const REHAB = { at: new THREE.Vector3(0, 0, 640), half: 11, stand: new THREE.Vector3(0, 0, 7), g: null };
 const REHAB_GAMES = { ball: '犬と ボールなげ', volley: '犬と バレー', fruit: '果物タッチ' };
-const REHAB_DEF = { game: 'ball', throws: 10, hand: 'alt', time: 60, speed: 'normal', swap: false, wide: false, seated: false, reach: 'mid' };
+const REHAB_DEF = { game: 'ball', throws: 10, hand: 'alt', time: 60, speed: 'normal', swap: false, wide: false, seated: false, reach: 'mid', side: 'center' };
 // すわって する とき（VR）：果物・ボールは 胸の 高さで 近くに 来る・さわれる はんいを 広く・手の 前で まつ 時間を 長く・小さく ふっても 遠くへ とぶ。
 //   立った ときと くらべて うでを のばす きょりが みじかく、体を ひねらなくて よい
 const REHAB_SIT = { z: 0.36, fruitY: [-0.45, 0.3], volleyY: [-0.32, 0.3], wide: 0.42, narrow: 0.22, touch: 0.2, hit: 0.3, wait: 1.5, gain: 3.6 };
@@ -9910,6 +9910,9 @@ const rehabSit = (o) => !!(o && o.seated) && rehabXR();
 //   近め＝うでを あまり のばさずに とどく、遠め＝うでを しっかり のばす。訓練の 段階に あわせて 広げる
 const REHAB_REACH = { near: { name: '近め', z: 0.82, w: 0.75 }, mid: { name: 'ふつう', z: 1, w: 1 }, far: { name: '遠め', z: 1.25, w: 1.3 } };
 const rehabReach = (o) => REHAB_REACH[(o && o.reach) || 'mid'] || REHAB_REACH.mid;
+// 左右の かたより（利用者さんごと）：果物・ボールが 来る まんなかを 左か 右へ ずらす（はばの 6 わり）。まひの ある がわ・苦手な がわを 多めに 練習する
+const REHAB_SIDE = { left: { name: '左より', k: -1 }, center: { name: 'まんなか', k: 0 }, right: { name: '右より', k: 1 } };
+const rehabSide = (o) => REHAB_SIDE[(o && o.side) || 'center'] || REHAB_SIDE.center;
 const REHAB_SPEED = { slow: [2.4, 3.4, 1.3], normal: [1.7, 2.6, 0.9], fast: [1.15, 1.9, 0.6] }; // 出る 間かく・飛んでくる 時間・手の 前で まつ 時間（秒）
 const HAND_NAME = { right: '右手', left: '左手' };
 const DOG_NAME = 'コロ';
@@ -10032,7 +10035,8 @@ function openRehab() {
     '<div data-g="fruit volley"><label class="field">時間</label>' + radio('rtm', { 60: '1 分', 120: '2 分', 180: '3 分' }, String(o.time)) +
     '<label class="field">速さ</label>' + radio('rs', { slow: 'ゆっくり', normal: 'ふつう', fast: 'はやい' }, o.speed) + '</div>' +
     '<div data-g="fruit"><label class="field">手の 指定</label>' + radio('rw', { std: '右手＝りんご・左手＝バナナ', swap: '右手＝バナナ・左手＝りんご' }, o.swap ? 'swap' : 'std') + '</div>' +
-    '<div data-g="fruit volley"><label class="field">VR での とどく きょり（この 利用者さんに あわせる）</label>' + radio('rreach', { near: '近め（うでを あまり のばさない）', mid: 'ふつう', far: '遠め（うでを しっかり のばす）' }, o.reach || 'mid') + '</div>' +
+    '<div data-g="fruit volley"><label class="field">VR での とどく きょり（この 利用者さんに あわせる）</label>' + radio('rreach', { near: '近め（うでを あまり のばさない）', mid: 'ふつう', far: '遠め（うでを しっかり のばす）' }, o.reach || 'mid') +
+      '<label class="field">VR での 左右（多く 来る がわ）</label>' + radio('rside', { left: '左より', center: 'まんなか', right: '右より' }, o.side || 'center') + '</div>' +
     '<label class="field">VR での しせい</label>' + radio('rsit', { stand: '立って する', sit: 'すわって する（果物・ボールが 胸の 前に 近く 来る・小さく ふっても とぶ）' }, o.seated ? 'sit' : 'stand') +
     '<div data-g="fruit volley"><label class="field">飛んでくる はんい</label>' + radio('rr', { narrow: '体の 前', wide: '左右に 大きく（体の まんなかを こえて 手を のばす）' }, o.wide ? 'wide' : 'narrow') + '</div>' +
     (last ? '<label class="field">さいきんの けっか</label><ul style="margin:0;padding-left:1.2em;color:var(--ink-soft)">' + last + '</ul>' : '') +
@@ -10042,7 +10046,7 @@ function openRehab() {
     card.querySelectorAll('input[name="rg"]').forEach((r) => { r.onchange = sync; }); sync();
     $('rh-close').onclick = closeModal;
     $('rh-go').onclick = () => {
-      rehabOpt = { game: pickVal('rg'), throws: Number(pickVal('rt')), hand: pickVal('rh'), time: Number(pickVal('rtm')), speed: pickVal('rs'), swap: pickVal('rw') === 'swap', wide: pickVal('rr') === 'wide', seated: pickVal('rsit') === 'sit', reach: pickVal('rreach') || 'mid' };
+      rehabOpt = { game: pickVal('rg'), throws: Number(pickVal('rt')), hand: pickVal('rh'), time: Number(pickVal('rtm')), speed: pickVal('rs'), swap: pickVal('rw') === 'swap', wide: pickVal('rr') === 'wide', seated: pickVal('rsit') === 'sit', reach: pickVal('rreach') || 'mid', side: pickVal('rside') || 'center' };
       rehabSave(); closeModal(); startRehab();
     };
   });
@@ -10203,9 +10207,9 @@ function rehabSpawnFruit(pl, now) {
   const m = kind === 'apple' ? ITEM_MODELS['りんご']({ color: '#d0392b' }) : bananaMesh(); m.scale.setScalar(1.5);
   if (kind === 'apple') m.children.forEach((c) => { c.position.y -= 0.062; });
   const sit = rehabSit(o); const w = sit ? (o.wide ? REHAB_SIT.wide : REHAB_SIT.narrow) : (o.wide ? 0.55 : 0.28) * (xr ? 1 : 0.9); // VR で ない ときは 画面の 上半分（左下の カードと 下の 帯に かくれない）
-  const rc = rehabReach(o); const rw = xr ? w * rc.w : w; // とどく きょり（VR だけ）
-  const to = sit ? new THREE.Vector3((Math.random() * 2 - 1) * rw, head.y + REHAB_SIT.fruitY[0] + Math.random() * REHAB_SIT.fruitY[1], head.z - REHAB_SIT.z * rc.z) // すわって：胸の 前
-    : xr ? new THREE.Vector3((Math.random() * 2 - 1) * rw, head.y - 0.3 + Math.random() * 0.4, head.z - 0.45 * rc.z)
+  const rc = rehabReach(o); const rw = xr ? w * rc.w : w; const cx = xr ? rehabSide(o).k * rw * 0.6 : 0; // とどく きょり・左右の かたより（VR だけ）
+  const to = sit ? new THREE.Vector3(cx + (Math.random() * 2 - 1) * rw, head.y + REHAB_SIT.fruitY[0] + Math.random() * REHAB_SIT.fruitY[1], head.z - REHAB_SIT.z * rc.z) // すわって：胸の 前
+    : xr ? new THREE.Vector3(cx + (Math.random() * 2 - 1) * rw, head.y - 0.3 + Math.random() * 0.4, head.z - 0.45 * rc.z)
     : new THREE.Vector3((Math.random() * 2 - 1) * w, head.y + 0.04 + Math.random() * 0.22, head.z - 0.85);
   const from = new THREE.Vector3(to.x * 3 + (Math.random() - 0.5) * 2, head.y + 0.4 + Math.random() * 0.8, head.z - 7);
   m.position.copy(from); REHAB.fx.add(m);
@@ -10297,9 +10301,9 @@ function volleyToss(V, from, to, T) { // from から to へ T 秒で 落ちて �
 function volleyServe(pl) {
   const V = pl.V; const o = pl.opt; const head = volleyLocal(camera); const xr = rehabXR();
   const sit = rehabSit(o); const w = sit ? (o.wide ? REHAB_SIT.wide : REHAB_SIT.narrow) : (o.wide ? 0.5 : 0.25) * (xr ? 1 : 0.9);
-  const rc = rehabReach(o); const rw = xr ? w * rc.w : w; // とどく きょり（VR だけ）
-  const to = sit ? new THREE.Vector3(head.x + (Math.random() * 2 - 1) * rw, head.y + REHAB_SIT.volleyY[0] + Math.random() * REHAB_SIT.volleyY[1], head.z - REHAB_SIT.z * rc.z) // すわって：胸〜肩の 前
-    : xr ? new THREE.Vector3(head.x + (Math.random() * 2 - 1) * rw, head.y - 0.15 + Math.random() * 0.35, head.z - 0.45 * rc.z)
+  const rc = rehabReach(o); const rw = xr ? w * rc.w : w; const cx = xr ? rehabSide(o).k * rw * 0.6 : 0; // とどく きょり・左右の かたより（VR だけ）
+  const to = sit ? new THREE.Vector3(head.x + cx + (Math.random() * 2 - 1) * rw, head.y + REHAB_SIT.volleyY[0] + Math.random() * REHAB_SIT.volleyY[1], head.z - REHAB_SIT.z * rc.z) // すわって：胸〜肩の 前
+    : xr ? new THREE.Vector3(head.x + cx + (Math.random() * 2 - 1) * rw, head.y - 0.15 + Math.random() * 0.35, head.z - 0.45 * rc.z)
     : new THREE.Vector3(head.x + (Math.random() * 2 - 1) * w, head.y + 0.05 + Math.random() * 0.2, head.z - 0.9);
   const d = REHAB.dog; V.state = 'come';
   volleyToss(V, new THREE.Vector3(d.position.x, 0.75, d.position.z + 0.2), to, VOLLEY_T[o.speed]);
@@ -10375,7 +10379,7 @@ function startVolley(pl, now) {
 }
 
 // ---- けっか ---------------------------------------------------------------
-function rehabResult(pl) { const r = rehabResult0(pl); return Object.assign(r, rehabXR() ? { pose: pl.opt.seated ? 'sit' : 'stand', reach: pl.game === 'ball' ? undefined : pl.opt.reach || 'mid' } : { pose: 'screen' }); } // VR での しせい・とどく きょりも のこす（段階の ふりかえり）
+function rehabResult(pl) { const r = rehabResult0(pl); return Object.assign(r, rehabXR() ? { pose: pl.opt.seated ? 'sit' : 'stand', reach: pl.game === 'ball' ? undefined : pl.opt.reach || 'mid', side: pl.game === 'ball' ? undefined : pl.opt.side || 'center' } : { pose: 'screen' }); } // VR での しせい・とどく きょりも のこす（段階の ふりかえり）
 function rehabResult0(pl) {
   if (pl.game === 'volley') return { game: 'volley', at: new Date().toISOString(), sec: pl.opt.time, speed: pl.opt.speed, wide: pl.opt.wide, hits: pl.hits, best: pl.best, miss: pl.miss, right: pl.byHand.right, left: pl.byHand.left, wrongHand: pl.wrongHand, hand: pl.opt.hand };
   if (pl.game === 'ball') {
@@ -10385,7 +10389,7 @@ function rehabResult0(pl) {
   const rt = pl.rt.length ? Math.round(pl.rt.reduce((a, b) => a + b, 0) / pl.rt.length) / 1000 : 0;
   return { game: 'fruit', at: new Date().toISOString(), sec: pl.opt.time, speed: pl.opt.speed, wide: pl.opt.wide, swap: pl.opt.swap, ok: pl.ok, right: pl.okR, left: pl.okL, wrong: pl.wrong, miss: pl.miss, rt: Math.round(rt * 100) / 100 };
 }
-function rehabLine(r) { return rehabLine0(r) + (r.pose === 'sit' || r.pose === 'stand' ? '（' + (r.pose === 'sit' ? 'すわって' : '立って') + (r.reach && REHAB_REACH[r.reach] ? '・' + REHAB_REACH[r.reach].name : '') + '）' : ''); }
+function rehabLine(r) { return rehabLine0(r) + (r.pose === 'sit' || r.pose === 'stand' ? '（' + (r.pose === 'sit' ? 'すわって' : '立って') + (r.reach && REHAB_REACH[r.reach] ? '・' + REHAB_REACH[r.reach].name : '') + (r.side && r.side !== 'center' && REHAB_SIDE[r.side] ? '・' + REHAB_SIDE[r.side].name : '') + '）' : ''); }
 function rehabLine0(r) {
   const d = new Date(r.at); const day = (d.getMonth() + 1) + '/' + d.getDate() + '　';
   if (r.game === 'volley') return day + 'バレー ' + Math.round(r.sec / 60) + '分 うちかえし ' + r.hits + '回・いちばん ' + r.best + '回 つづいた（右 ' + r.right + '・左 ' + r.left + '）・おとした ' + r.miss;
@@ -10434,7 +10438,7 @@ function renderRehabHud(el) {
     : pl.game === 'ball'
     ? (xr ? 'トリガーで ボールを にぎり、うでを ふって はなすと なげます。' + DOG_NAME + 'が とって きて くれます。' : '画面を 下から 上へ スワイプして なげます（長く はやく → 遠くへ）。スペースキーでも なげられます。')
     : (xr ? '果物に コントローラーを 持った 手で さわります。' : '果物が 手の 前で 止まったら、その 果物の 手の ボタン（← 左手・→ 右手）を おします。') + '右手は ' + handFruit('right', o) + '・左手は ' + handFruit('left', o) + '。';
-  el.innerHTML = '<span class="tag">リハビリステーション' + (xr ? (o.seated ? '・すわって' : '・立って') + (pl.game === 'ball' ? '' : '・' + rehabReach(o).name) : '') + '</span><h2>' + REHAB_GAMES[pl.game] + '</h2><div>' + how + '</div>' +
+  el.innerHTML = '<span class="tag">リハビリステーション' + (xr ? (o.seated ? '・すわって' : '・立って') + (pl.game === 'ball' ? '' : '・' + rehabReach(o).name + (rehabSide(o).k ? '・' + rehabSide(o).name : '')) : '') + '</span><h2>' + REHAB_GAMES[pl.game] + '</h2><div>' + how + '</div>' +
     '<div class="meta" id="rh-stats"></div><div class="feedback" id="rh-msg"></div>' +
     (pl.game === 'fruit' && !xr && !pl.done ? '<div class="row"><button type="button" id="rh-left" style="flex:1;padding:12px">◀ 左手（' + handFruit('left', o) + '）</button><button type="button" id="rh-right" style="flex:1;padding:12px">右手（' + handFruit('right', o) + '） ▶</button></div>' : '') +
     (pl.game === 'volley' && !xr && !pl.done ? '<div class="row"><button type="button" id="rh-vl" style="flex:1;padding:12px">◀ 左手で うつ</button><button type="button" id="rh-vr" style="flex:1;padding:12px">右手で うつ ▶</button></div>' : '') +
@@ -10442,10 +10446,12 @@ function renderRehabHud(el) {
     // VR では 設定の カードを 出さずに すぐ はじまるので、メニュー（種目）は ここ（板の HOME）で えらぶ
     (xr ? '<h3>メニューを えらぶ</h3><div class="row">' + Object.entries(REHAB_GAMES).map(([k, n]) => '<button type="button" data-rh-game="' + k + '" aria-current="' + (k === pl.game) + '">' + n + '</button>').join('') + '</div>' +
       '<h3>しせい</h3><div class="row">' + [['stand', '立って する'], ['sit', 'すわって する']].map(([k, n]) => '<button type="button" data-rh-sit="' + k + '" aria-current="' + ((k === 'sit') === !!o.seated) + '">' + n + '</button>').join('') + '</div>' +
-      (pl.game === 'ball' ? '' : '<h3>とどく きょり</h3><div class="row">' + Object.entries(REHAB_REACH).map(([k, v]) => '<button type="button" data-rh-reach="' + k + '" aria-current="' + (k === (o.reach || 'mid')) + '">' + v.name + '</button>').join('') + '</div>') : '') +
+      (pl.game === 'ball' ? '' : '<h3>とどく きょり</h3><div class="row">' + Object.entries(REHAB_REACH).map(([k, v]) => '<button type="button" data-rh-reach="' + k + '" aria-current="' + (k === (o.reach || 'mid')) + '">' + v.name + '</button>').join('') + '</div>' +
+        '<h3>左右</h3><div class="row">' + Object.entries(REHAB_SIDE).map(([k, v]) => '<button type="button" data-rh-side="' + k + '" aria-current="' + (k === (o.side || 'center')) + '">' + v.name + '</button>').join('') + '</div>') : '') +
     '<div class="row">' + (pl.done ? '<button type="button" class="primary" id="rh-again">もう一度</button>' + (xr ? '' : '<button type="button" id="rh-menu">メニュー</button>') : xr ? '<button type="button" id="rh-again">はじめから</button>' : '<button type="button" id="rh-menu">メニュー・設定</button>') + '<button type="button" id="rh-end">おわる</button></div>';
   el.querySelectorAll('[data-rh-game]').forEach((bt) => { bt.onclick = () => { rehabOpt.game = bt.dataset.rhGame; rehabSave(); startRehab(); }; });
   el.querySelectorAll('[data-rh-reach]').forEach((bt) => { bt.onclick = () => { const v = bt.dataset.rhReach; if (v === (rehabOpt.reach || 'mid')) return; rehabOpt.reach = v; rehabSave(); startRehab(); toast('とどく きょりを「' + REHAB_REACH[v].name + '」に しました'); }; }); // とちゅうで かえたら はじめから
+  el.querySelectorAll('[data-rh-side]').forEach((bt) => { bt.onclick = () => { const v = bt.dataset.rhSide; if (v === (rehabOpt.side || 'center')) return; rehabOpt.side = v; rehabSave(); startRehab(); toast('左右を「' + REHAB_SIDE[v].name + '」に しました'); }; }); // とちゅうで かえたら はじめから
   el.querySelectorAll('[data-rh-sit]').forEach((bt) => { bt.onclick = () => { const v = bt.dataset.rhSit === 'sit'; if (v === !!rehabOpt.seated) return; rehabOpt.seated = v; rehabSave(); startRehab(); toast(v ? 'すわって する ように しました（果物・ボールが 胸の 前に 来ます）' : '立って する ように しました'); }; }); // とちゅうで かえたら はじめから
   if ($('rh-left')) { $('rh-left').onclick = () => rehabPress('left'); $('rh-right').onclick = () => rehabPress('right'); }
   if ($('rh-throw')) $('rh-throw').onclick = () => rehabSwipeThrow(0.55, 0);
