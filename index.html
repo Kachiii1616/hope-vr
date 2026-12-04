@@ -337,6 +337,7 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
       <button id="btn-album" type="button" hidden>写真（アルバム）</button><!-- 写真を とった あとだけ 出る -->
       <button id="btn-recenter" type="button" hidden>VR の 位置を なおす</button><!-- VR の 板の HOME に 出す（画面では 出さない） -->
       <button id="btn-vrplay" type="button" hidden>仕事：コントローラー</button><!-- VR の 板の メニューに 出す（コントローラー ⇄ 体を 動かす） -->
+      <button id="btn-vrexit" type="button" hidden>VR から 出る</button><!-- VR の 板の メニューの いちばん 下に 出す（画面では 出さない） -->
       <button id="btn-install" type="button" hidden>ホーム画面に 追加</button>
       <button id="btn-settings" type="button" aria-label="設定"><span aria-hidden="true">⚙</span> 設定</button>
     </div>
@@ -13887,7 +13888,8 @@ function vrmItems() {
     mp.hidden = was;
     // 季節と、VR の 位置なおし
     items.push({ t: 'btn', el: $('btn-season'), text: $('btn-season').textContent, sub: 'おすと きりかわる', half: true }, { t: 'btn', el: $('btn-recenter'), text: '位置を なおす', sub: '立ち位置・向き・目の 高さ', half: true },
-      { t: 'btn', el: $('btn-vrplay'), text: vrPlayLabel(), sub: vrBody() ? 'おすと コントローラーで（広さが いらない）' : 'おすと 体を 動かして（広さが いる）' });
+      { t: 'btn', el: $('btn-vrplay'), text: vrPlayLabel(), sub: vrBody() ? 'おすと コントローラーで（広さが いらない）' : 'おすと 体を 動かして（広さが いる）' },
+      { t: 'btn', el: $('btn-vrexit'), text: 'VR から 出る', sub: 'ゴーグルを 外す 前に（画面に もどる）' });
     return items;
   }
   return vrmCollect($('instr'), [{ t: 'head', text: 'いまの 場所：' + vrmText($('place').textContent) }]); // HOME：いまの 場所と、そこで えらべる こと
@@ -14466,6 +14468,7 @@ function openPlayList(free) {
 }
 $('btn-work').addEventListener('click', () => openJobList());
 $('btn-recenter').addEventListener('click', vrRecenter);
+$('btn-vrexit').addEventListener('click', () => { const x = renderer.xr.isPresenting && renderer.xr.getSession(); if (x) x.end().catch(() => {}); });
 $('btn-vrplay').textContent = vrPlayLabel();
 $('btn-vrplay').addEventListener('click', () => { setVrPlay(vrBody() ? 'ctrl' : 'body'); vrMenu.dirty = true; renderHud(); });
 $('btn-album').addEventListener('click', openAlbum);
