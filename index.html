@@ -88,6 +88,13 @@ button.primary { background: var(--accent); color: var(--accent-ink); border-col
   width: min(340px, calc(100% - 32px)); max-height: 42%; overflow: auto; box-sizing: border-box; background: var(--card); border: 1px solid var(--line);
   border-radius: 14px; padding: 12px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.12);
 }
+/* パドックでは 説明を 小さく して、馬が 歩く 輪に かぶらない 位置へ（PC は 左上の スタンドの かべの 前、スマホは 下で 低く） */
+.instr.kc-padhud { max-height: 30%; }
+.instr.kc-padhud details { margin-top: 6px; font-size: 13px; }
+.instr.kc-padhud summary { cursor: pointer; color: var(--ink-soft); }
+.instr.kc-padhud .pad-now { margin-top: 6px; font-size: 13px; font-weight: 700; }
+.instr.kc-padhud .pad-hint { font-size: 12px; color: var(--ink-soft); }
+@media (min-width: 700px) and (min-height: 560px) { .instr.kc-padhud { top: 64px; bottom: auto; width: min(320px, calc(100% - 32px)); max-height: calc(100% - 140px); } }
 .instr h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 17px; text-wrap: balance; }
 .instr .tag { display: inline-block; font-size: 11px; letter-spacing: .08em; color: var(--ink-soft); }
 .instr ol { margin: 6px 0 0; padding-left: 1.4em; }
@@ -9582,6 +9589,7 @@ function renderHud() {
     }
   }
   const el = $('instr');
+  el.classList.toggle('kc-padhud', state.where === 'play' && state.play && state.play.kind === 'keiba' && state.play.at === 'paddock');
   if (state.where === 'plaza') {
     el.innerHTML = '<span class="tag">Work Island</span><h2>やってみたい しごとを えらぶ</h2>' +
       '<div>島の 地域ごとに、その土地の しごとが あります。旗や お店を タップ（VR では ゆびさして トリガー）すると、その お店の前に 移動します。地面を タップすると、その 場所へ 飛んで 歩けます。ドラッグで 見回せます。</div>' +
@@ -11910,15 +11918,17 @@ function kcRenderScreen(now) {
   KC.screen.visible = true; renderer.xr.enabled = xr;
 }
 function stepKeibaPlay(pl, dt, now) { KC.seatSt.pg.visible = pl.at === 'seat' && renderer.xr.isPresenting; KC.pad.pg.visible = pl.at === 'paddock' && KC.K.phase === 'bet' && renderer.xr.isPresenting; stepKeiba(dt, now); }
+let kcPadOpen = false; // パドックの 一覧を ひらいて いるか（えらび直しても とじない）
 function renderKeibaHud(el) {
-  const pl = state.play; const st = pl.at === 'seat' ? KC.seatSt : pl.at === 'paddock' ? KC.pad : KC.win; const K = KC.K;
+  const pl = state.play; const pad = pl.at === 'paddock'; const st = pl.at === 'seat' ? KC.seatSt : pl.at === 'paddock' ? KC.pad : KC.win; const K = KC.K;
   const last = ibaData().log.filter((r) => r.game === 'keiba').slice(-3).reverse().map((r) => '<li>' + esc(r.result) + '</li>').join('');
   el.innerHTML = '<span class="tag">HOPE 競馬場</span><h2>' + (pl.at === 'seat' ? '観客席' : pl.at === 'paddock' ? 'パドック' : '馬券売り場') + '</h2>' +
     '<div class="feedback" id="kc-msg">' + st.msg.map((m) => esc(m.text || m)).join('<br>') + '</div>' +
     '<div class="row">' + st.btnDefs.map((d, i) => '<button type="button"' + (d.on ? ' class="primary"' : '') + ' data-kc-btn="' + i + '">' + esc(d.label) + '</button>').join('') + '</div>' +
-    (pl.at === 'paddock' && K.phase === 'bet' ? '<ul id="kc-pad" style="margin:0;padding-left:1.2em">' + KB_HORSES.map((_, k) => '<li' + (K.pick === k ? ' style="font-weight:700"' : '') + '>' + esc(kbPadText(K, k)) + '</li>').join('') + '</ul>' : '') +
-    (K.phase !== 'run' && last ? '<label class="field">さいきんの きろく</label><ul style="margin:0;padding-left:1.2em;color:var(--ink-soft)">' + last + '</ul>' : '') +
-    '<div>' + (pl.at === 'paddock' ? '馬は 引き手と パドックを 歩いています。気配は 見立てなので はずれる ことも あります。オッズに 入って いない 調子が わかる かも' : pl.at === 'seat' ? 'ドラッグで 見回せます。むこうの 大型ビジョンに 先頭の 馬が うつります' : 'まどの 前の 札でも 買えます（VR では ゆびさして トリガー）') + '</div>';
+    (pad && K.phase === 'bet' ? '<div class="pad-now">' + esc(kbPadText(K, K.pick)) + '</div><details id="kc-pad-more"' + (kcPadOpen ? ' open' : '') + '><summary>' + KB_HORSES.length + ' 頭の 気配を 一覧で 見る</summary><ul id="kc-pad" style="margin:4px 0 0;padding-left:1.2em">' + KB_HORSES.map((_, k) => '<li' + (K.pick === k ? ' style="font-weight:700"' : '') + '>' + esc(kbPadText(K, k)) + '</li>').join('') + '</ul></details>' : '') +
+    (!pad && K.phase !== 'run' && last ? '<label class="field">さいきんの きろく</label><ul style="margin:0;padding-left:1.2em;color:var(--ink-soft)">' + last + '</ul>' : '') +
+    (pad ? '<div class="pad-hint">気配は 見立てなので はずれる ことも あります</div>' : '<div>' + ( pl.at === 'seat' ? 'ドラッグで 見回せます。むこうの 大型ビジョンに 先頭の 馬が うつります' : 'まどの 前の 札でも 買えます（VR では ゆびさして トリガー）') + '</div>');
+  const more = el.querySelector('#kc-pad-more'); if (more) more.ontoggle = () => { kcPadOpen = more.open; };
   el.querySelectorAll('[data-kc-btn]').forEach((b) => { b.onclick = () => { const d = st.btnDefs[Number(b.dataset.kcBtn)]; if (d) { playSfx('pop'); d.act(); } }; });
 }
 // ===========================================================================
