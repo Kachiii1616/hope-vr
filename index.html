@@ -13324,8 +13324,9 @@ function openYataiShop() {
 
 // ---- 画面の まんなかの カード（オープニング・家の 場所・設定・買い物・バッジ帳）
 const modal = $('modal'); const modalCard = $('modal-card');
+let modalSeq = 0; // カードを ひらく たびに 1 ふえる（VR の 板が、とじて いる あいだに ひらいた カードを 出す ため）
 function openModal(html, mount) {
-  modalCard.innerHTML = html; modal.hidden = false; syncVrFloat();
+  modalCard.innerHTML = html; modal.hidden = false; modalSeq++; syncVrFloat();
   if (mount) mount(modalCard);
   const f = modalCard.querySelector('input[type="text"], .primary, button'); if (f) f.focus();
 }
@@ -13941,6 +13942,9 @@ function openVrMenu(tab) {
   vrMenu.scroll = 0; vrMenu.hover = -1; drawVrMenu();
 }
 function closeVrMenu() { vrMenu.mesh.visible = false; vrMenu.hover = -1; vrMenu.hist = []; vrWatch.drawn = ''; }
+// 自分で 板を とじた とき（× とじる・腕時計の「とじる」・B か Y）：とじられる カード（本・設定 など）も いっしょに とじる。
+// 板だけ 消えて カードが 見えない まま のこると、つぎに 本を えらんでも 板が 出ない
+function dismissVrMenu() { closeVrMenu(); if (!modal.hidden && modal.dataset.closable === '1') closeModal(); }
 // 腕時計の 画面：手首の 上（顔の ほうへ 少し 手前）に 小さく 出す。腕時計が 見えなければ false
 const VRM_WRIST = 0.3; // 板の 大きさ（目の 前の ときの 0.3 倍。顔から 0.4 m ほどなので 字の 見える 大きさは ほぼ 同じ）
 const vrmWristTmp = new THREE.Vector3(); const vrmHeadTmp = new THREE.Vector3();
@@ -13955,7 +13959,7 @@ function placeVrMenuOnWrist() {
 }
 // 腕時計を つけた 手は 板を ゆびさせない（手首と いっしょに うごくので）
 const vrmHandOk = (c) => !(vrMenu.onWrist && vrWatch.grip && c.userData.hand && c.userData.hand === vrWatch.grip.userData.hand);
-function toggleVrMenu() { if (vrMenu.mesh.visible) closeVrMenu(); else openVrMenu(); }
+function toggleVrMenu() { if (vrMenu.mesh.visible) dismissVrMenu(); else openVrMenu(); }
 // 「戻る」：カード・本が 出て いれば とじる（本は 前の ページが あれば そちらへ）→ 前に 見て いた タブ → HOME → 板を とじる
 function vrMenuBack() {
   if (!modal.hidden) {
@@ -13979,7 +13983,7 @@ function vrmHit(ray) {
 function vrMenuRay(ray) {
   const hit = vrmHit(ray); if (!hit) return false;
   const r = vrMenu.regions[hit.i]; if (!r) return true;
-  if (r.act === 'close') { playSfx('pop'); closeVrMenu(); return true; }
+  if (r.act === 'close') { playSfx('pop'); dismissVrMenu(); return true; }
   if (r.act === 'back') { playSfx('pop'); vrMenuBack(); return true; }
   if (r.act === 'tab' && r.data === 'settings') { playSfx('pop'); $('btn-settings').click(); vrMenu.tab = 'menu'; vrMenu.scroll = 0; vrMenu.dirty = true; return true; } // 設定の カードを ひらく（カードは 板に 出る）
   if (r.act === 'tab') { playSfx('pop'); if (r.data !== vrMenu.tab) vrMenu.hist.push(vrMenu.tab); vrMenu.tab = r.data; vrMenu.scroll = 0; drawVrMenu(); return true; }
@@ -14008,9 +14012,10 @@ function stepVrMenu(dt, now) {
   }
   // カードが 出たら 自動で ひらく（オープニング・設定・アセスメントの けっか など）
   const modalOpen = !modal.hidden;
-  if (modalOpen && !vrMenu.wasModal) openVrMenu('now');
+  //   板を とじて いる あいだに 新しく ひらいた カード（机の 本 など）も 出す
+  if (modalOpen && (!vrMenu.wasModal || (!vrMenu.mesh.visible && vrMenu.modalSeq !== modalSeq))) openVrMenu('now');
   if (!modalOpen && vrMenu.wasModal) vrMenu.dirty = true;
-  vrMenu.wasModal = modalOpen;
+  vrMenu.wasModal = modalOpen; vrMenu.modalSeq = modalSeq;
   if (!vrMenu.mesh.visible) return;
   if (vrMenu.onWrist) placeVrMenuOnWrist(); // 手首に ついて いく（手が 見えない あいだは その 場に のこす）
   vrmAspect();
@@ -14095,7 +14100,7 @@ function vrWatchPress(k) {
   playSfx('pop'); vrWatch.drawn = '';
   const s = renderer.xr.getSession(); const other = vrWatch.grip && vrWatch.grip.userData.hand === 'left' ? 'right' : 'left';
   if (s) for (const src of s.inputSources) { const h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (h && src.handedness === other && h.pulse) try { h.pulse(0.5, 40); } catch (e) { /* ぶるっと しない 機種 */ } }
-  if (k === 'menu') { if (vrMenu.mesh.visible) closeVrMenu(); else openVrMenu('menu'); return; }
+  if (k === 'menu') { if (vrMenu.mesh.visible) dismissVrMenu(); else openVrMenu('menu'); return; }
   if (vrMenu.mesh.visible && vrMenu.tab === 'go' && modal.hidden) closeVrMenu(); else if (!modal.hidden && modal.dataset.closable !== '1') toast('さきに カードを すすめて ください'); else { if (!modal.hidden) closeModal(); openVrMenu('go'); } // MAP（行き先）の タブを ひらく（オープニングなど とじられない カードは そのまま）
 }
 // 文字ばんの どこ（上＝メニュー・下＝MAP）か。p は 文字ばんの 中の 位置
