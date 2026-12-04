@@ -10141,7 +10141,7 @@ const REHAB_CTRLS = [0, 1].map((i) => {
 
 function openRehab() {
   rehabLoad(); const o = rehabOpt;
-  if (rehabXR()) { startRehab(); return; } // VR では 画面の カードが 見えないので、前回の 設定で すぐ はじめる
+  if (rehabXR()) { openRehabVr(); return; } // VR では 種類だけ えらぶ（細かい 設定は 前回の まま。画面の カードで かえる）
   modal.dataset.closable = '1';
   const last = rehabLog.slice(-3).reverse().map(rehabLine).map((t) => '<li>' + esc(t) + '</li>').join('');
   openModal('<h2>リハビリステーション</h2><p>しずかな 庭で、体を 動かす リハビリを します。VR では コントローラーを 持った 手で さわったり なげたり します。</p>' +
@@ -10165,6 +10165,19 @@ function openRehab() {
       rehabOpt = { game: pickVal('rg'), throws: Number(pickVal('rt')), hand: pickVal('rh'), time: Number(pickVal('rtm')), speed: pickVal('rs'), swap: pickVal('rw') === 'swap', wide: pickVal('rr') === 'wide', seated: pickVal('rsit') === 'sit', reach: pickVal('rreach') || 'mid', side: pickVal('rside') || 'center' };
       rehabSave(); closeModal(); startRehab();
     };
+  });
+}
+// VR：メニューの「リハビリテーション」で 種類の 一覧を 出す（カードは 板に 出る）。えらぶと 前回の 設定で すぐ はじめる
+const REHAB_GAME_SUB = { ball: 'なげた ボールを 犬が もって くる', volley: '風船を てのひらで うち あう', fruit: '飛んで くる 果物に さわる' };
+function openRehabVr() {
+  modal.dataset.closable = '1';
+  const now = rehabNow();
+  openModal('<h2>リハビリテーション</h2><p>する ものを えらんで ください。回数・時間・手の 指定は 前回の 設定の ままです（かえる ときは 画面の カードで）。</p>' +
+    '<div class="pick-list">' + Object.entries(REHAB_GAMES).map(([k, n]) => '<button type="button" data-rgame="' + k + '"' + (now && now.game === k ? ' aria-current="true"' : '') + '><span><b>' + esc(n) + '</b><small>' + esc(REHAB_GAME_SUB[k] || '') + (now && now.game === k ? '（いま して います・おすと 最初から）' : '') + '</small></span></button>').join('') + '</div>' +
+    '<div class="row"><button type="button" id="rv-close">とじる</button></div>',
+  (card) => {
+    card.querySelectorAll('[data-rgame]').forEach((btn) => { btn.onclick = () => { rehabOpt = Object.assign({}, rehabOpt, { game: btn.dataset.rgame }); rehabSave(); closeModal(); startRehab(); }; });
+    $('rv-close').onclick = closeModal;
   });
 }
 function startRehab() {
@@ -14520,7 +14533,7 @@ window.hopeTown = { get vrPlay() { return vrPlay; }, setVrPlay, stepVrReach, vrR
   CASINO, CASINO_SITE, casinoRefill, casinoCount, CASINO_REST_EVERY, bacPlay, bacPayout, bacTotal, bacDeal, pkEval, pkHandName, pkEquity, pkNew, pkAct,
   RL_CELLS, rlPick, rlHit, IBA, IBA_SITE, openIba, ibaSit, ibaStand, ibaClickables, ibaData, sgLegal, sgPlay, sgThink, igoThink, igoScore, mjShanten, mjComplete, mjYaku, mjCounts, ISLE, BOATS, boardBoat, boatTrip, openCasino, casSit, casStand, CAS, slSpin, slStop, rlSpin, bjDeal, bjHit, bjStand, rideFerris, FERRIS, goBoatPier, KC, openKeiba, kcWindow, kcSeat, kcPaddock, keibaBuy, keibaStart, keibaNew, kcClickables, walkable, kcOutside, shogiTap, igoTap, mjTap, mjRon,
   renderer, xrSticks, xrMove, vrHands, vrHandOpen, stepVrHandPose, stepVrArms, stepVrWatch, drawVrMenu, setVrComfort, get vrComfort() { return vrComfort; }, warpStep, skate, skateStep, skateArms, skateV, comfortVig, stepComfort, get tween() { return tween; }, boardBoat,
-  state, goBooth, pickVariant, startSession, openRehab, startRehab, rehabSpawnFruit, volleyServe, rehabPress, rehabSwipeThrow, rehabGrab, rehabRelease, REHAB_CTRLS, rehabNow, stepRehabBall, rehabThrowVel, dogMesh, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
+  state, goBooth, pickVariant, startSession, openRehab, openRehabVr, startRehab, rehabSpawnFruit, volleyServe, rehabPress, rehabSwipeThrow, rehabGrab, rehabRelease, REHAB_CTRLS, rehabNow, stepRehabBall, rehabThrowVel, dogMesh, rehabVolleyPress, REHAB, get rehabOpt() { return rehabOpt; }, set rehabOpt(v) { rehabOpt = v; }, select: onSelectItem, playSfx, sfxKind, SFX, nextTargetKey, setSeason, startWalk, exitToWalk, walkKeys, rig, look, walkable, booths, goHome, exitHome, goPlaza,
   get profile() { return profile; }, quitWork, openJobList, openCafeOrder, sitCafe, endPlay, CAFE_ORDER, doLeisure, LEISURE, home, HOME_LEVELS, upgradeHome, askUpgrade, homeLv, FURN, goFurniture, furnShop, pickFurn, exitFurniture, vrReachShift, vrShelfGrab, vrEye, vrDeskSurface, vrDeskTarget, setVrAdj, cheatCover() { const r = state.round; if (r && r.cover) { r.cover.surf.clearAll(); coverProgress(r, 1, performance.now()); } }, seasonal, LAKE, toWorld, nearbyActions, openShop, openBadgeBook, openSettings, openAreaPicker, openLookMaker, lookOf,
   // テスト用：オープニングを とばして 家を 用意する
   quickStart(homeKey, mode) { profile = { name: 'テスト', gender: 'n', mode: mode || 'money', home: homeKey || 'downtown', homeLv: 0, money: 0, badges: {}, owned: [], since: new Date().toISOString() }; saveProfile(); closeModal(); buildHome(); renderWallet(); goPlaza(); },
