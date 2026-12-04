@@ -13864,7 +13864,7 @@ function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = fa
 //   板は 腕時計の 画面として 手首の 上に 小さく 出て、手と いっしょに うごく（いつも 顔の ほうを 向く）。
 //   反対の 手で ゆびさして えらぶ。腕時計が ない（手首が 見えない）ときだけ、目の 前に 大きく 出す。
 // ===========================================================================
-const VRM_W = 1024; const VRM_H = 1280; const VRM_TOP = 118; const VRM_FOOT = 104;
+const VRM_W = 1024; const VRM_H = 1280; const VRM_TOP = 118; const VRM_FOOT = 150; // 下の だん（送る・本の ページ）。ボタンを 大きく して ゆびさしやすく
 const vrMenu = (() => {
   const c = makeCanvas(VRM_W, VRM_H); const tex = new THREE.CanvasTexture(c);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 1.3), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false }));
@@ -14063,11 +14063,13 @@ function drawVrMenu() {
   if (book) { // 本の 下：ページを めくる・とじる
     const bs = vrmCollect(modalCard.querySelector('.book-foot'), []).filter((it) => it.t === 'btn'); const bw = 330; let bx = W / 2 - (bs.length * (bw + 16) - 16) / 2;
     ctx.font = '700 34px ' + FONT_BODY;
-    bs.forEach((it) => { btnBox(bx, H - VRM_FOOT + 12, bw, 80, { act: 'click', data: it, off: it.off }); ctx.fillStyle = it.off ? '#9aa39e' : '#1f2a33'; ctx.fillText(it.text, bx + bw / 2, H - VRM_FOOT + 54); bx += bw + 16; });
+    bs.forEach((it) => { btnBox(bx, H - VRM_FOOT + 12, bw, VRM_FOOT - 24, { act: 'click', data: it, off: it.off }); ctx.fillStyle = it.off ? '#9aa39e' : '#1f2a33'; ctx.fillText(it.text, bx + bw / 2, H - VRM_FOOT / 2); bx += bw + 16; });
   } else if (vrMenu.maxScroll > 0) {
-    [['up', '▲ 上へ', pad], ['down', '▼ 下へ', W - pad - 260]].forEach(([d, t, bx]) => { btnBox(bx, H - VRM_FOOT + 12, 260, 80, { act: 'scroll', data: d, off: d === 'up' ? vrMenu.scroll <= 0 : vrMenu.scroll >= vrMenu.maxScroll }); ctx.fillStyle = '#1f2a33'; ctx.font = '700 36px ' + FONT_BODY; ctx.fillText(t, bx + 130, H - VRM_FOOT + 52); });
-    ctx.fillStyle = '#55626d'; ctx.font = '400 26px ' + FONT_BODY; ctx.fillText('右スティックで えらぶ・A か X で 決定', W / 2, H - VRM_FOOT + 52);
-  } else ctx.fillText('右スティックで えらぶ・A か X で 決定（B・Y で とじる）', W / 2, H - VRM_FOOT + 52);
+    // 上へ・下へ：大きく（はばも 高さも）。腕時計の 板は 小さいので、すみの 小さい ボタンだと ゆびさしにくい
+    const sw = 330; const sh = VRM_FOOT - 24;
+    [['up', '▲ 上へ', pad], ['down', '▼ 下へ', W - pad - sw]].forEach(([d, t, bx]) => { const off = d === 'up' ? vrMenu.scroll <= 0 : vrMenu.scroll >= vrMenu.maxScroll; btnBox(bx, H - VRM_FOOT + 12, sw, sh, { act: 'scroll', data: d, off }); ctx.fillStyle = off ? '#9aa39e' : '#1f2a33'; ctx.font = '700 44px ' + FONT_BODY; ctx.fillText(t, bx + sw / 2, H - VRM_FOOT / 2); });
+    ctx.fillStyle = '#55626d'; ctx.font = '400 24px ' + FONT_BODY; ctx.fillText('右スティックで えらぶ', W / 2, H - VRM_FOOT / 2 - 16); ctx.fillText('A か X で 決定', W / 2, H - VRM_FOOT / 2 + 16);
+  } else ctx.fillText('右スティックで えらぶ・A か X で 決定（B・Y で とじる）', W / 2, H - VRM_FOOT / 2);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   vrMenu.tex.needsUpdate = true; vrmAspect();
 }
@@ -14126,7 +14128,10 @@ function vrmHit(ray) {
   if (!vrMenu.mesh.visible) return null;
   const h = ray.intersectObject(vrMenu.mesh, false)[0]; if (!h || !h.uv) return null;
   const px = h.uv.x * VRM_W * (vrMenu.sx || 1); const py = (1 - h.uv.y) * VRM_H;
-  const i = vrMenu.regions.findIndex((r) => r.act && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+  let i = vrMenu.regions.findIndex((r) => r.act && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+  if (i < 0) { // すこし はずれて いても、いちばん 近い ボタン（24px 以内）に あてる。手が ゆれても おしやすく
+    let best = 24; vrMenu.regions.forEach((r, k) => { if (!r.act) return; const d = Math.hypot(Math.max(r.x - px, 0, px - r.x - r.w), Math.max(r.y - py, 0, py - r.y - r.h)); if (d < best) { best = d; i = k; } });
+  }
   return { i, dist: h.distance };
 }
 // コントローラーの トリガー：板に あたって いれば 板の ボタンを おす（島の 中の ものは えらばない）
@@ -14140,7 +14145,7 @@ function vrmPress(r) {
   if (r.act === 'back') { playSfx('pop'); vrMenuBack(); return true; }
   if (r.act === 'tab' && r.data === 'settings') { playSfx('pop'); $('btn-settings').click(); vrMenu.tab = 'menu'; vrMenu.scroll = 0; vrMenu.dirty = true; return true; } // 設定の カードを ひらく（カードは 板に 出る）
   if (r.act === 'tab') { playSfx('pop'); if (r.data !== vrMenu.tab) vrMenu.hist.push(vrMenu.tab); vrMenu.tab = r.data; vrMenu.scroll = 0; drawVrMenu(); return true; }
-  if (r.act === 'scroll') { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + (r.data === 'up' ? -600 : 600))); drawVrMenu(); return true; }
+  if (r.act === 'scroll') { vrMenu.scroll = Math.max(0, Math.min(vrMenu.maxScroll, vrMenu.scroll + (r.data === 'up' ? -1 : 1) * (VRM_H - VRM_TOP - VRM_FOOT - 160))); playSfx('pop'); drawVrMenu(); return true; } // ほぼ 1 ページぶん 送る（つづきが わかる ように 少し のこす）
   const it = r.data; if (r.act !== 'click' || !it || it.off || !it.el.isConnected) return true;
   const inCard = !modal.hidden && modalCard.contains(it.el); const inLog = $('log').contains(it.el);
   it.el.click();
